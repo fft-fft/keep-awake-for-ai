@@ -2,7 +2,8 @@ APP := KeepAwake.app
 BIN := $(APP)/Contents/MacOS/KeepAwake
 CC := xcrun clang
 SDK := $(shell xcrun --show-sdk-path)
-CFLAGS := -isysroot $(SDK) -fobjc-arc -mmacosx-version-min=14.0 -Wall -Wextra -Wno-deprecated-declarations
+ARCHS := -arch arm64 -arch x86_64
+CFLAGS := -isysroot $(SDK) -fobjc-arc -mmacosx-version-min=14.0 -Wall -Wextra -Wno-deprecated-declarations $(ARCHS)
 FRAMEWORKS := -framework Cocoa -framework QuartzCore -framework IOKit -framework Carbon -framework UserNotifications -framework ServiceManagement
 SRCS := \
 	src/main.m \
@@ -17,7 +18,7 @@ SRCS := \
 	src/PanelController.m \
 	src/StatusController.m
 
-.PHONY: all check test clean run
+.PHONY: all check test clean run dmg
 
 all: $(BIN)
 
@@ -37,6 +38,9 @@ check: test $(BIN)
 
 run: $(BIN)
 	open "$(APP)"
+
+dmg: $(BIN)
+	./scripts/make-dmg.sh
 
 clean:
 	rm -rf "$(APP)"
