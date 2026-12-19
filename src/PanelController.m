@@ -1,99 +1,775 @@
 #import "PanelController.h"
 #import "AppModel.h"
+#import <QuartzCore/QuartzCore.h>
 
-static const CGFloat kPanelWidth = 420;
-static const CGFloat kMargin = 12;
-static const CGFloat kCardPad = 14;
-static const CGFloat kStackWidth = 396;
-static const CGFloat kContentWidth = 368;
+// Geometry. Everything sits on one grid so badges, titles and rules line up
+// between the status header, the action rows, the settings list and the footer.
+static const CGFloat kPanelWidth = 320;
+static const CGFloat kInset = 12;
+static const CGFloat kContentWidth = kPanelWidth - 2 * kInset;
+static const CGFloat kRowPad = 8;
+static const CGFloat kBadge = 26;
+static const CGFloat kHeroBadge = 30;
+static const CGFloat kTextColumn = kRowPad + kBadge + 10;
+static const CGFloat kInnerWidth = kContentWidth - 2 * kRowPad;
+static const CGFloat kTextWidth = kContentWidth - kTextColumn - kRowPad;
 
-static NSColor *KADyn(CGFloat lr, CGFloat lg, CGFloat lb, CGFloat dr, CGFloat dg, CGFloat db) {
+static NSColor *KAByAppearance(NSColor *light, NSColor *dark) {
     return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
         NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
-        BOOL dark = [match isEqualToString:NSAppearanceNameDarkAqua];
-        if (dark) return [NSColor colorWithSRGBRed:dr green:dg blue:db alpha:1];
-        return [NSColor colorWithSRGBRed:lr green:lg blue:lb alpha:1];
+        return [match isEqualToString:NSAppearanceNameDarkAqua] ? dark : light;
     }];
 }
 
-static NSColor *KAPanelColor(void) { return KADyn(245 / 255.0, 245 / 255.0, 247 / 255.0, 28 / 255.0, 28 / 255.0, 30 / 255.0); }
-static NSColor *KACardColor(void) { return KADyn(1, 1, 1, 44 / 255.0, 44 / 255.0, 46 / 255.0); }
-static NSColor *KAInkColor(void) { return KADyn(29 / 255.0, 29 / 255.0, 31 / 255.0, 245 / 255.0, 245 / 255.0, 247 / 255.0); }
-static NSColor *KAMutedColor(void) { return KADyn(99 / 255.0, 99 / 255.0, 102 / 255.0, 174 / 255.0, 174 / 255.0, 178 / 255.0); }
-static NSColor *KAStrokeColor(void) { return KADyn(226 / 255.0, 226 / 255.0, 230 / 255.0, 72 / 255.0, 72 / 255.0, 74 / 255.0); }
-static NSColor *KATrackColor(void) { return KADyn(232 / 255.0, 232 / 255.0, 236 / 255.0, 58 / 255.0, 58 / 255.0, 60 / 255.0); }
-static NSColor *KAChipColor(void) { return KADyn(1, 1, 1, 62 / 255.0, 62 / 255.0, 66 / 255.0); }
-static NSColor *KASelectedTabColor(void) { return KADyn(1, 1, 1, 72 / 255.0, 72 / 255.0, 74 / 255.0); }
-static NSColor *KAAccentColor(void) { return [NSColor colorWithSRGBRed:91 / 255.0 green:77 / 255.0 blue:1 alpha:1]; }
-static NSColor *KAAccentSoft(void) { return KADyn(238 / 255.0, 237 / 255.0, 1, 48 / 255.0, 44 / 255.0, 92 / 255.0); }
-static NSColor *KAAccentLine(void) { return KADyn(210 / 255.0, 206 / 255.0, 1, 120 / 255.0, 110 / 255.0, 1); }
-static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 / 255.0, 174 / 255.0, 174 / 255.0, 178 / 255.0); }
+static NSColor *KAWhite(CGFloat alpha) { return [NSColor colorWithWhite:1 alpha:alpha]; }
+static NSColor *KABlack(CGFloat alpha) { return [NSColor colorWithWhite:0 alpha:alpha]; }
+
+// The panel follows the system accent colour, like the menu bar's own panels.
+// Custom controls keep it even when the popover is not the key window, which is
+// the normal state for a menu bar panel.
+static NSColor *KAAccent(void) {
+    return [NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: NSColor.systemBlueColor;
+}
+
+static NSColor *KAAccentShade(CGFloat amount) {
+    return [KAAccent() blendedColorWithFraction:amount ofColor:NSColor.blackColor] ?: KAAccent();
+}
+
+static NSColor *KAAccentLift(CGFloat amount) {
+    return [KAAccent() blendedColorWithFraction:amount ofColor:NSColor.whiteColor] ?: KAAccent();
+}
+
+static NSColor *KATile(void) { return KAByAppearance(KAWhite(0.62), KAWhite(0.09)); }
+static NSColor *KATileHover(void) { return KAByAppearance(KAWhite(0.86), KAWhite(0.14)); }
+static NSColor *KATilePressed(void) { return KAByAppearance(KAWhite(0.4), KAWhite(0.2)); }
+static NSColor *KATileEdge(void) { return KAByAppearance(KABlack(0.05), KAWhite(0.06)); }
+static NSColor *KARowHover(void) { return KAByAppearance(KABlack(0.06), KAWhite(0.08)); }
+static NSColor *KARowPressed(void) { return KAByAppearance(KABlack(0.1), KAWhite(0.13)); }
+static NSColor *KABadgeFill(void) { return KAByAppearance(KABlack(0.075), KAWhite(0.13)); }
+static NSColor *KAWell(void) { return KAByAppearance(KAWhite(0.7), KAWhite(0.08)); }
+static NSColor *KAWellEdge(void) { return KAByAppearance(KABlack(0.08), KAWhite(0.1)); }
+static NSColor *KAKeycap(void) { return KAByAppearance(KABlack(0.06), KAWhite(0.08)); }
+static NSColor *KARule(void) { return KAByAppearance(KABlack(0.1), KAWhite(0.1)); }
+static NSColor *KAButton(void) { return KAByAppearance(KAWhite(0.85), KAWhite(0.16)); }
+static NSColor *KAButtonHover(void) { return KAByAppearance(KAWhite(1), KAWhite(0.2)); }
+static NSColor *KAButtonPressed(void) { return KAByAppearance(KABlack(0.06), KAWhite(0.26)); }
+static NSColor *KAButtonEdge(void) { return KAByAppearance(KABlack(0.1), KAWhite(0.06)); }
+static NSColor *KATrack(void) { return KAByAppearance(KABlack(0.11), KAWhite(0.17)); }
+
+static CGFloat KAHairline(void) {
+    CGFloat scale = NSScreen.mainScreen.backingScaleFactor;
+    return 1.0 / (scale > 1 ? scale : 1);
+}
+
+static NSFont *KARoundedFont(CGFloat size, NSFontWeight weight) {
+    NSFont *base = [NSFont systemFontOfSize:size weight:weight];
+    NSFontDescriptor *descriptor = [base.fontDescriptor fontDescriptorWithDesign:NSFontDescriptorSystemDesignRounded];
+    NSFont *rounded = descriptor ? [NSFont fontWithDescriptor:descriptor size:size] : nil;
+    return rounded ?: base;
+}
+
+static void KARedisplay(NSView *view) {
+    view.needsDisplay = YES;
+    for (NSView *child in view.subviews) KARedisplay(child);
+}
+
+#pragma mark - Surfaces
+
+typedef NS_ENUM(NSInteger, KASurfaceStyle) {
+    KASurfaceStyleWell,
+    KASurfaceStyleKeycap,
+    KASurfaceStyleRule,
+};
+
+@interface KASurface : NSView
+@property (nonatomic) KASurfaceStyle style;
+@property (nonatomic) BOOL focused;
+@property (nonatomic, weak) NSView *clickTarget;
+- (instancetype)initWithStyle:(KASurfaceStyle)style;
+@end
+
+@implementation KASurface
+
+- (instancetype)initWithStyle:(KASurfaceStyle)style {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _style = style;
+    self.wantsLayer = YES;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    return self;
+}
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (void)setFocused:(BOOL)focused {
+    if (_focused == focused) return;
+    _focused = focused;
+    self.needsDisplay = YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    NSView *hit = [super hitTest:point];
+    if (hit == self && self.clickTarget) return self.clickTarget;
+    return hit;
+}
+
+- (void)updateLayer {
+    CALayer *layer = self.layer;
+    layer.cornerCurve = kCACornerCurveContinuous;
+    switch (self.style) {
+        case KASurfaceStyleWell:
+            layer.cornerRadius = 7;
+            layer.backgroundColor = KAWell().CGColor;
+            layer.borderWidth = self.focused ? 2 : 0.5;
+            layer.borderColor = (self.focused ? [KAAccent() colorWithAlphaComponent:0.75] : KAWellEdge()).CGColor;
+            break;
+        case KASurfaceStyleKeycap:
+            // Recessed, so the current shortcut reads as a value next to the
+            // raised 录制 / 清除 buttons rather than as a third button.
+            layer.cornerRadius = 6;
+            layer.backgroundColor = KAKeycap().CGColor;
+            break;
+        case KASurfaceStyleRule:
+            layer.backgroundColor = KARule().CGColor;
+            break;
+    }
+}
+
+@end
+
+#pragma mark - Badge
+
+typedef NS_ENUM(NSInteger, KATone) {
+    KAToneQuiet,
+    KAToneAccent,
+    KAToneWarning,
+};
+
+// A filled circle with a symbol, the way the menu bar's own panels mark rows.
+// Quiet is a soft neutral disc; accent and warning are solid with a white glyph.
+@interface KABadge : NSView
+@property (nonatomic) KATone tone;
+@property (nonatomic, readonly) NSImageView *glyph;
+- (instancetype)initWithSymbol:(NSString *)symbol diameter:(CGFloat)diameter pointSize:(CGFloat)pointSize;
+- (void)setSymbol:(NSString *)symbol;
+@end
+
+@implementation KABadge {
+    CGFloat _diameter;
+    NSString *_symbol;
+}
+
+- (instancetype)initWithSymbol:(NSString *)symbol diameter:(CGFloat)diameter pointSize:(CGFloat)pointSize {
+    self = [super initWithFrame:NSMakeRect(0, 0, diameter, diameter)];
+    if (!self) return nil;
+    _diameter = diameter;
+    self.wantsLayer = YES;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    _glyph = [NSImageView new];
+    _glyph.translatesAutoresizingMaskIntoConstraints = NO;
+    _glyph.imageScaling = NSImageScaleNone;
+    _glyph.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightSemibold];
+    [self addSubview:_glyph];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.widthAnchor constraintEqualToConstant:diameter],
+        [self.heightAnchor constraintEqualToConstant:diameter],
+        [_glyph.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [_glyph.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    ]];
+    [self setSymbol:symbol];
+    _tone = -1;
+    self.tone = KAToneQuiet;
+    return self;
+}
+
+- (void)setSymbol:(NSString *)symbol {
+    if ([_symbol isEqualToString:symbol]) return;
+    _symbol = [symbol copy];
+    self.glyph.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+}
+
+- (void)setTone:(KATone)tone {
+    if (_tone == tone) return;
+    _tone = tone;
+    self.glyph.contentTintColor = tone == KAToneQuiet ? NSColor.labelColor : NSColor.whiteColor;
+    self.needsDisplay = YES;
+}
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (void)updateLayer {
+    self.layer.cornerRadius = _diameter / 2;
+    NSColor *fill = KABadgeFill();
+    if (self.tone == KAToneAccent) fill = KAAccent();
+    if (self.tone == KAToneWarning) fill = NSColor.systemOrangeColor;
+    self.layer.backgroundColor = fill.CGColor;
+}
+
+@end
+
+#pragma mark - Pressable
+
+typedef NS_ENUM(NSInteger, KAPressStyle) {
+    KAPressStyleTile,
+    KAPressStyleRow,
+    KAPressStylePrimary,
+    KAPressStyleSecondary,
+    KAPressStyleSegment,
+};
+
+@interface KAPressable : NSView
+@property (nonatomic) KAPressStyle style;
+@property (nonatomic, weak) id target;
+@property (nonatomic) SEL action;
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, getter=isEnabled) BOOL enabled;
+@property (nonatomic) BOOL hovered;
+@property (nonatomic) BOOL pressed;
+@property (nonatomic) BOOL selected;
+@property (nonatomic, weak) NSTextField *label;
+- (instancetype)initWithStyle:(KAPressStyle)style title:(NSString *)title target:(id)target action:(SEL)action;
+- (void)setTag:(NSInteger)tag;
+@end
+
+@implementation KAPressable {
+    NSTrackingArea *_tracking;
+    NSInteger _tag;
+}
+
+- (instancetype)initWithStyle:(KAPressStyle)style title:(NSString *)title target:(id)target action:(SEL)action {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _style = style;
+    _title = [title copy];
+    _target = target;
+    _action = action;
+    _enabled = YES;
+    self.wantsLayer = YES;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    return self;
+}
+
+- (NSInteger)tag {
+    return _tag;
+}
+
+- (void)setTag:(NSInteger)tag {
+    _tag = tag;
+}
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    (void)event;
+    return YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return [super hitTest:point] ? self : nil;
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_tracking) [self removeTrackingArea:_tracking];
+    _tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                               owner:self
+                                            userInfo:nil];
+    [self addTrackingArea:_tracking];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    (void)event;
+    self.hovered = self.enabled;
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    self.hovered = NO;
+}
+
+- (void)viewDidHide {
+    [super viewDidHide];
+    self.hovered = NO;
+    self.pressed = NO;
+}
+
+- (void)setHovered:(BOOL)hovered {
+    if (_hovered == hovered) return;
+    _hovered = hovered;
+    self.needsDisplay = YES;
+}
+
+- (void)setPressed:(BOOL)pressed {
+    if (_pressed == pressed) return;
+    _pressed = pressed;
+    self.needsDisplay = YES;
+}
+
+- (void)setSelected:(BOOL)selected {
+    if (_selected == selected) return;
+    _selected = selected;
+    if (self.style == KAPressStyleSecondary) {
+        self.label.textColor = selected ? NSColor.whiteColor : NSColor.labelColor;
+    }
+    self.needsDisplay = YES;
+}
+
+- (void)setEnabled:(BOOL)enabled {
+    if (_enabled == enabled) return;
+    _enabled = enabled;
+    if (!enabled) self.hovered = NO;
+    self.alphaValue = enabled ? 1 : 0.4;
+    self.needsDisplay = YES;
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    (void)event;
+    if (!self.enabled) return;
+    self.pressed = YES;
+    BOOL inside = YES;
+    while (YES) {
+        NSEvent *next = [self.window nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged];
+        NSPoint point = [self convertPoint:next.locationInWindow fromView:nil];
+        inside = [self mouse:point inRect:self.bounds];
+        self.pressed = inside;
+        if (next.type == NSEventTypeLeftMouseUp) break;
+    }
+    self.pressed = NO;
+    if (inside) [self fire];
+}
+
+- (void)fire {
+    if (self.action) [NSApp sendAction:self.action to:self.target from:self];
+}
+
+- (void)updateLayer {
+    CALayer *layer = self.layer;
+    layer.cornerCurve = kCACornerCurveContinuous;
+    switch (self.style) {
+        case KAPressStyleTile:
+            layer.cornerRadius = 10;
+            layer.backgroundColor = (self.pressed ? KATilePressed() : self.hovered ? KATileHover() : KATile()).CGColor;
+            layer.borderWidth = 0.5;
+            layer.borderColor = KATileEdge().CGColor;
+            break;
+        case KAPressStyleRow:
+            layer.cornerRadius = 7;
+            layer.backgroundColor = (self.pressed ? KARowPressed() : self.hovered ? KARowHover() : NSColor.clearColor).CGColor;
+            break;
+        case KAPressStylePrimary:
+            layer.cornerRadius = 7;
+            layer.backgroundColor = (self.pressed ? KAAccentShade(0.18) : self.hovered ? KAAccentLift(0.08) : KAAccent()).CGColor;
+            layer.masksToBounds = NO;
+            layer.shadowColor = NSColor.blackColor.CGColor;
+            layer.shadowOpacity = 0.12;
+            layer.shadowRadius = 1;
+            layer.shadowOffset = CGSizeMake(0, -0.5);
+            break;
+        case KAPressStyleSecondary:
+            layer.cornerRadius = 6;
+            layer.masksToBounds = NO;
+            if (self.selected) {
+                layer.backgroundColor = (self.pressed ? KAAccentShade(0.18) : KAAccent()).CGColor;
+                layer.borderWidth = 0;
+            } else {
+                layer.backgroundColor = (self.pressed ? KAButtonPressed() : self.hovered ? KAButtonHover() : KAButton()).CGColor;
+                layer.borderWidth = 0.5;
+                layer.borderColor = KAButtonEdge().CGColor;
+            }
+            layer.shadowColor = NSColor.blackColor.CGColor;
+            layer.shadowOpacity = 0.07;
+            layer.shadowRadius = 0.5;
+            layer.shadowOffset = CGSizeMake(0, -0.5);
+            break;
+        case KAPressStyleSegment:
+            // The sliding thumb behind the segments carries the selection.
+            layer.cornerRadius = 6;
+            layer.backgroundColor = (!self.selected && self.pressed ? KARowHover() : NSColor.clearColor).CGColor;
+            break;
+    }
+}
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole {
+    return self.style == KAPressStyleSegment ? NSAccessibilityRadioButtonRole : NSAccessibilityButtonRole;
+}
+
+- (id)accessibilityValue {
+    return self.style == KAPressStyleSegment ? @(self.selected) : nil;
+}
+
+- (NSString *)accessibilityLabel {
+    return self.title;
+}
+
+- (BOOL)isAccessibilityEnabled {
+    return self.enabled;
+}
+
+- (BOOL)accessibilityPerformPress {
+    if (!self.enabled) return NO;
+    [self fire];
+    return YES;
+}
+
+@end
+
+#pragma mark - Segmented
+
+static NSColor *KASegmentTrack(void) { return KAByAppearance(KABlack(0.065), KAWhite(0.09)); }
+static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAWhite(0.22)); }
+
+@interface KASegmentThumb : NSView
+@end
+
+@implementation KASegmentThumb
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    (void)point;
+    return nil;
+}
+
+- (void)updateLayer {
+    CALayer *layer = self.layer;
+    layer.cornerCurve = kCACornerCurveContinuous;
+    layer.cornerRadius = 6;
+    layer.masksToBounds = NO;
+    layer.backgroundColor = KASegmentThumbFill().CGColor;
+    layer.borderWidth = 0.5;
+    layer.borderColor = KABlack(0.04).CGColor;
+    layer.shadowColor = NSColor.blackColor.CGColor;
+    layer.shadowOpacity = 0.12;
+    layer.shadowRadius = 1.5;
+    layer.shadowOffset = CGSizeMake(0, -0.5);
+}
+
+@end
+
+// Two-way switch for 会话 / 设置. Drawn by hand because NSSegmentedControl
+// paints its selection dark grey whenever the popover is not the key window.
+@interface KASegmented : NSView
+@property (nonatomic) NSInteger selectedIndex;
+@property (nonatomic, readonly) NSArray<KAPressable *> *segments;
+- (instancetype)initWithSegments:(NSArray<KAPressable *> *)segments;
+@end
+
+@implementation KASegmented {
+    KASegmentThumb *_thumb;
+    BOOL _placed;
+}
+
+- (instancetype)initWithSegments:(NSArray<KAPressable *> *)segments {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+    _segments = [segments copy];
+    self.wantsLayer = YES;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    _thumb = [KASegmentThumb new];
+    _thumb.wantsLayer = YES;
+    [self addSubview:_thumb];
+    NSView *previous = nil;
+    for (KAPressable *segment in segments) {
+        [self addSubview:segment];
+        [NSLayoutConstraint activateConstraints:@[
+            [segment.topAnchor constraintEqualToAnchor:self.topAnchor constant:2],
+            [segment.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-2],
+            [segment.leadingAnchor constraintEqualToAnchor:previous ? previous.trailingAnchor : self.leadingAnchor constant:previous ? 0 : 2],
+        ]];
+        if (previous) [segment.widthAnchor constraintEqualToAnchor:previous.widthAnchor].active = YES;
+        previous = segment;
+    }
+    [previous.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-2].active = YES;
+    _selectedIndex = -1;
+    self.selectedIndex = 0;
+    return self;
+}
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (void)updateLayer {
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.cornerRadius = 8;
+    self.layer.backgroundColor = KASegmentTrack().CGColor;
+}
+
+- (void)setSelectedIndex:(NSInteger)selectedIndex {
+    if (_selectedIndex == selectedIndex) return;
+    _selectedIndex = selectedIndex;
+    [self.segments enumerateObjectsUsingBlock:^(KAPressable *segment, NSUInteger index, BOOL *stop) {
+        (void)stop;
+        BOOL on = (NSInteger)index == selectedIndex;
+        segment.selected = on;
+        segment.label.textColor = on ? NSColor.labelColor : NSColor.secondaryLabelColor;
+        segment.label.font = [NSFont systemFontOfSize:12.5 weight:on ? NSFontWeightSemibold : NSFontWeightMedium];
+    }];
+    [self placeThumbAnimated:_placed && self.window != nil];
+}
+
+- (void)layout {
+    [super layout];
+    [self placeThumbAnimated:NO];
+}
+
+- (void)placeThumbAnimated:(BOOL)animated {
+    if (self.selectedIndex < 0 || self.selectedIndex >= (NSInteger)self.segments.count) return;
+    NSRect target = self.segments[self.selectedIndex].frame;
+    if (NSIsEmptyRect(target)) return;
+    _placed = YES;
+    if (!animated) {
+        _thumb.frame = target;
+        return;
+    }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = 0.18;
+        context.allowsImplicitAnimation = YES;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        self->_thumb.animator.frame = target;
+    }];
+}
+
+- (BOOL)isAccessibilityElement {
+    return NO;
+}
+
+@end
+
+#pragma mark - Toggle
+
+// Drawn by hand so it keeps the accent colour in a popover that is not key;
+// NSSwitch would fall back to its inactive grey there.
+@interface KAToggle : NSView
+@property (nonatomic) NSControlStateValue state;
+@property (nonatomic, weak) id target;
+@property (nonatomic) SEL action;
+@end
+
+@implementation KAToggle {
+    CALayer *_knob;
+}
+
+- (instancetype)init {
+    _knob = [CALayer layer];
+    self = [super initWithFrame:NSMakeRect(0, 0, 32, 19)];
+    if (!self) return nil;
+    _knob.backgroundColor = NSColor.whiteColor.CGColor;
+    _knob.shadowColor = NSColor.blackColor.CGColor;
+    _knob.shadowOpacity = 0.28;
+    _knob.shadowRadius = 1;
+    _knob.shadowOffset = CGSizeMake(0, -0.5);
+    self.wantsLayer = YES;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.widthAnchor constraintEqualToConstant:32].active = YES;
+    [self.heightAnchor constraintEqualToConstant:19].active = YES;
+    return self;
+}
+
+- (CALayer *)makeBackingLayer {
+    CALayer *layer = [super makeBackingLayer];
+    [layer addSublayer:_knob];
+    return layer;
+}
+
+- (BOOL)wantsUpdateLayer {
+    return YES;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    (void)event;
+    return YES;
+}
+
+- (void)setState:(NSControlStateValue)state {
+    if (_state == state) return;
+    _state = state;
+    self.needsDisplay = YES;
+    [self placeKnobAnimated:self.window != nil];
+}
+
+- (void)layout {
+    [super layout];
+    [self placeKnobAnimated:NO];
+}
+
+- (void)placeKnobAnimated:(BOOL)animated {
+    CGFloat inset = 1.5;
+    CGFloat diameter = NSHeight(self.bounds) - inset * 2;
+    CGFloat x = self.state == NSControlStateValueOn ? NSWidth(self.bounds) - inset - diameter : inset;
+    [CATransaction begin];
+    [CATransaction setDisableActions:!animated];
+    [CATransaction setAnimationDuration:0.16];
+    _knob.frame = CGRectMake(x, inset, diameter, diameter);
+    _knob.cornerRadius = diameter / 2;
+    [CATransaction commit];
+}
+
+- (void)updateLayer {
+    self.layer.cornerRadius = NSHeight(self.bounds) / 2;
+    self.layer.backgroundColor = (self.state == NSControlStateValueOn ? KAAccent() : KATrack()).CGColor;
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    (void)event;
+    BOOL inside = YES;
+    while (YES) {
+        NSEvent *next = [self.window nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged];
+        NSPoint point = [self convertPoint:next.locationInWindow fromView:nil];
+        inside = [self mouse:point inRect:self.bounds];
+        if (next.type == NSEventTypeLeftMouseUp) break;
+    }
+    if (inside) [self flip];
+}
+
+- (void)flip {
+    self.state = self.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+    if (self.action) [NSApp sendAction:self.action to:self.target from:self];
+}
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityCheckBoxRole;
+}
+
+- (NSAccessibilitySubrole)accessibilitySubrole {
+    return NSAccessibilitySwitchSubrole;
+}
+
+- (id)accessibilityValue {
+    return @(self.state == NSControlStateValueOn);
+}
+
+- (BOOL)accessibilityPerformPress {
+    [self flip];
+    return YES;
+}
+
+@end
+
+#pragma mark - Slider
+
+@interface KASliderCell : NSSliderCell
+@end
+
+@implementation KASliderCell
+
+- (void)drawBarInside:(NSRect)rect flipped:(BOOL)flipped {
+    NSRect knob = [self knobRectFlipped:flipped];
+    CGFloat height = 4;
+    NSRect track = NSMakeRect(NSMinX(rect), NSMidY(knob) - height / 2, NSWidth(rect), height);
+    [KATrack() setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:track xRadius:height / 2 yRadius:height / 2] fill];
+    NSRect done = track;
+    done.size.width = MAX(height, NSMidX(knob) - NSMinX(track));
+    [KAAccent() setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:done xRadius:height / 2 yRadius:height / 2] fill];
+}
+
+- (void)drawKnob:(NSRect)knobRect {
+    CGFloat diameter = MIN(NSWidth(knobRect), NSHeight(knobRect)) - 4;
+    NSRect circle = NSMakeRect(NSMidX(knobRect) - diameter / 2, NSMidY(knobRect) - diameter / 2, diameter, diameter);
+    [NSGraphicsContext saveGraphicsState];
+    NSShadow *shadow = [NSShadow new];
+    shadow.shadowColor = KABlack(0.3);
+    shadow.shadowBlurRadius = 2;
+    shadow.shadowOffset = NSMakeSize(0, -0.5);
+    [shadow set];
+    [NSColor.whiteColor setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:circle] fill];
+    [NSGraphicsContext restoreGraphicsState];
+    NSBezierPath *ring = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(circle, 0.25, 0.25)];
+    ring.lineWidth = 0.5;
+    [KABlack(0.08) setStroke];
+    [ring stroke];
+}
+
+@end
+
+#pragma mark - Number field
+
+@interface KANumberField : NSTextField
+@property (nonatomic, weak) KASurface *well;
+@end
+
+@implementation KANumberField
+
+- (BOOL)becomeFirstResponder {
+    BOOL ok = [super becomeFirstResponder];
+    if (ok) self.well.focused = YES;
+    return ok;
+}
+
+- (void)textDidEndEditing:(NSNotification *)notification {
+    [super textDidEndEditing:notification];
+    self.well.focused = NO;
+}
+
+@end
+
+#pragma mark - Panel
 
 @interface KAPanelController () <NSTextFieldDelegate>
-- (void)applyChrome;
 @property (nonatomic) KAAppModel *model;
 @property (nonatomic) NSStackView *column;
-@property (nonatomic) NSStackView *outer;
-@property (nonatomic) NSView *tabTrack;
-@property (nonatomic) NSView *footerLine;
-@property (nonatomic) NSView *sessionCard;
-@property (nonatomic) NSView *settingsCard;
+@property (nonatomic) KASegmented *tabs;
+@property (nonatomic) NSView *sessionPane;
+@property (nonatomic) NSView *settingsPane;
+@property (nonatomic) KABadge *heroBadge;
 @property (nonatomic) NSTextField *kicker;
 @property (nonatomic) NSTextField *detail;
 @property (nonatomic) NSStackView *starters;
-@property (nonatomic) NSStackView *presetRow;
-@property (nonatomic) NSStackView *modeRow;
 @property (nonatomic) NSTextField *foreverHint;
+@property (nonatomic) KAPressable *customRow;
+@property (nonatomic) KAPressable *clockRow;
+@property (nonatomic) KABadge *customBadge;
+@property (nonatomic) KABadge *clockBadge;
+@property (nonatomic) NSImageView *customChevron;
+@property (nonatomic) NSImageView *clockChevron;
 @property (nonatomic) NSView *customForm;
 @property (nonatomic) NSView *clockForm;
-@property (nonatomic) NSStackView *runningBox;
-@property (nonatomic) NSButton *screenButton;
-@property (nonatomic) NSButton *customButton;
-@property (nonatomic) NSButton *clockButton;
-@property (nonatomic) NSTextField *hoursField;
-@property (nonatomic) NSTextField *minutesField;
-@property (nonatomic) NSTextField *clockHourField;
-@property (nonatomic) NSTextField *clockMinuteField;
+@property (nonatomic) NSView *runningBox;
+@property (nonatomic) KABadge *screenBadge;
+@property (nonatomic) KAToggle *screenToggle;
+@property (nonatomic) KANumberField *hoursField;
+@property (nonatomic) KANumberField *minutesField;
+@property (nonatomic) KANumberField *clockHourField;
+@property (nonatomic) KANumberField *clockMinuteField;
 @property (nonatomic) NSTextField *customHelp;
 @property (nonatomic) NSTextField *clockHelp;
-@property (nonatomic) NSButton *customStart;
-@property (nonatomic) NSButton *clockStart;
-@property (nonatomic) NSButton *stopButton;
-@property (nonatomic) NSButton *sessionTab;
-@property (nonatomic) NSButton *settingsTab;
+@property (nonatomic) KAPressable *customStart;
+@property (nonatomic) KAPressable *clockStart;
+@property (nonatomic) KAPressable *stopButton;
 @property (nonatomic) NSSlider *floorSlider;
 @property (nonatomic) NSTextField *floorValue;
-@property (nonatomic) NSSwitch *loginSwitch;
+@property (nonatomic) KAToggle *loginSwitch;
 @property (nonatomic) NSTextField *loginDesc;
-@property (nonatomic) NSSwitch *noteSwitch;
+@property (nonatomic) KAToggle *noteSwitch;
+@property (nonatomic) KASurface *keycapBox;
 @property (nonatomic) NSTextField *keycap;
-@property (nonatomic) NSLayoutConstraint *keycapWidth;
-@property (nonatomic) NSButton *recordButton;
-@property (nonatomic) NSButton *clearButton;
+@property (nonatomic) KAPressable *recordButton;
+@property (nonatomic) KAPressable *clearButton;
 @property (nonatomic) NSTextField *keyDesc;
-@property (nonatomic) NSButton *quitButton;
-@property (nonatomic) NSMutableArray<NSButton *> *chips;
-@property (nonatomic) NSMutableArray<NSButton *> *minorButtons;
-@property (nonatomic) NSMutableArray<NSTextField *> *inkLabels;
-@property (nonatomic) NSMutableArray<NSTextField *> *mutedLabels;
-@property (nonatomic) NSMutableArray<NSView *> *hairlines;
-@property (nonatomic) NSMutableArray<NSView *> *cards;
+@property (nonatomic) NSMutableArray<KAPressable *> *pressables;
 @property (nonatomic) BOOL showsCustom;
 @property (nonatomic) BOOL showsClock;
 @property (nonatomic) BOOL showingSettings;
-@end
-
-@interface KAPanelView : NSView
-@property (nonatomic, weak) KAPanelController *panel;
-@end
-
-@implementation KAPanelView
-
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
-    [self.panel applyChrome];
-}
-
 @end
 
 @implementation KAPanelController
@@ -102,104 +778,200 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
     _model = model;
-    _chips = [NSMutableArray array];
-    _minorButtons = [NSMutableArray array];
-    _inkLabels = [NSMutableArray array];
-    _mutedLabels = [NSMutableArray array];
-    _hairlines = [NSMutableArray array];
-    _cards = [NSMutableArray array];
+    _pressables = [NSMutableArray array];
     return self;
 }
 
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (void)loadView {
-    KAPanelView *view = [KAPanelView new];
-    view.panel = self;
+    NSView *view = [NSView new];
     view.wantsLayer = YES;
     self.view = view;
     [self build];
     [self render];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(systemColorsChanged:)
+                                                 name:NSSystemColorsDidChangeNotification
+                                               object:nil];
 }
 
-- (NSTextField *)label:(NSString *)text size:(CGFloat)size weight:(NSFontWeight)weight muted:(BOOL)muted {
+- (void)systemColorsChanged:(NSNotification *)notification {
+    (void)notification;
+    KARedisplay(self.view);
+}
+
+- (void)viewDidDisappear {
+    [super viewDidDisappear];
+    for (KAPressable *pressable in self.pressables) {
+        pressable.hovered = NO;
+        pressable.pressed = NO;
+    }
+}
+
+#pragma mark Building blocks
+
+- (NSTextField *)label:(NSString *)text font:(NSFont *)font color:(NSColor *)color {
     NSTextField *label = [NSTextField labelWithString:text];
-    label.font = [NSFont systemFontOfSize:size weight:weight];
+    label.font = font;
+    label.textColor = color;
     label.maximumNumberOfLines = 1;
-    if (muted) [self.mutedLabels addObject:label];
-    else [self.inkLabels addObject:label];
+    label.lineBreakMode = NSLineBreakByTruncatingTail;
+    label.translatesAutoresizingMaskIntoConstraints = NO;
     return label;
 }
 
-- (NSTextField *)wrapping:(NSString *)text size:(CGFloat)size {
-    NSTextField *label = [self label:text size:size weight:NSFontWeightRegular muted:YES];
-    label.maximumNumberOfLines = 4;
-    label.cell.wraps = YES;
-    label.lineBreakMode = NSLineBreakByWordWrapping;
-    label.preferredMaxLayoutWidth = kContentWidth;
-    [label setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+- (NSTextField *)note:(NSString *)text size:(CGFloat)size width:(CGFloat)width {
+    NSTextField *label = [NSTextField wrappingLabelWithString:text];
+    label.selectable = NO;
+    label.font = [NSFont systemFontOfSize:size];
+    label.textColor = NSColor.secondaryLabelColor;
+    label.preferredMaxLayoutWidth = width;
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    [label.widthAnchor constraintEqualToConstant:width].active = YES;
     return label;
 }
 
-- (NSButton *)gridChip:(NSString *)title action:(SEL)action tag:(NSInteger)tag {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
-    button.tag = tag;
-    button.bordered = NO;
-    button.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
-    button.alignment = NSTextAlignmentCenter;
-    button.lineBreakMode = NSLineBreakByTruncatingTail;
-    button.wantsLayer = YES;
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    [button.heightAnchor constraintEqualToConstant:32].active = YES;
-    [button setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [button setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [self.chips addObject:button];
+- (NSStackView *)vertical:(NSArray<NSView *> *)views spacing:(CGFloat)spacing {
+    NSStackView *stack = [NSStackView stackViewWithViews:views];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = spacing;
+    stack.detachesHiddenViews = YES;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    return stack;
+}
+
+- (NSStackView *)horizontal:(NSArray<NSView *> *)views spacing:(CGFloat)spacing {
+    NSStackView *stack = [NSStackView stackViewWithViews:views];
+    stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    stack.alignment = NSLayoutAttributeCenterY;
+    stack.spacing = spacing;
+    stack.detachesHiddenViews = YES;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    return stack;
+}
+
+- (NSView *)spacer {
+    NSView *spacer = [NSView new];
+    spacer.translatesAutoresizingMaskIntoConstraints = NO;
+    [spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [spacer setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return spacer;
+}
+
+- (void)pin:(NSView *)child in:(NSView *)parent insets:(NSEdgeInsets)insets {
+    [NSLayoutConstraint activateConstraints:@[
+        [child.leadingAnchor constraintEqualToAnchor:parent.leadingAnchor constant:insets.left],
+        [child.trailingAnchor constraintEqualToAnchor:parent.trailingAnchor constant:-insets.right],
+        [child.topAnchor constraintEqualToAnchor:parent.topAnchor constant:insets.top],
+        [child.bottomAnchor constraintEqualToAnchor:parent.bottomAnchor constant:-insets.bottom],
+    ]];
+}
+
+// A full-width box that pads its content on the row grid.
+- (NSView *)padded:(NSView *)content top:(CGFloat)top bottom:(CGFloat)bottom {
+    NSView *box = [NSView new];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:content];
+    [self pin:content in:box insets:NSEdgeInsetsMake(top, kRowPad, bottom, kRowPad)];
+    [box.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
+    return box;
+}
+
+- (NSView *)rule {
+    NSView *holder = [NSView new];
+    holder.translatesAutoresizingMaskIntoConstraints = NO;
+    KASurface *line = [[KASurface alloc] initWithStyle:KASurfaceStyleRule];
+    [holder addSubview:line];
+    [NSLayoutConstraint activateConstraints:@[
+        [holder.widthAnchor constraintEqualToConstant:kContentWidth],
+        [holder.heightAnchor constraintEqualToConstant:KAHairline()],
+    ]];
+    [self pin:line in:holder insets:NSEdgeInsetsMake(0, kRowPad, 0, kRowPad)];
+    return holder;
+}
+
+- (KAPressable *)pressable:(KAPressStyle)style title:(NSString *)title action:(SEL)action {
+    KAPressable *pressable = [[KAPressable alloc] initWithStyle:style title:title target:self action:action];
+    [self.pressables addObject:pressable];
+    return pressable;
+}
+
+- (KAPressable *)primary:(NSString *)title action:(SEL)action height:(CGFloat)height {
+    KAPressable *button = [self pressable:KAPressStylePrimary title:title action:action];
+    NSTextField *label = [self label:title font:[NSFont systemFontOfSize:13 weight:NSFontWeightSemibold] color:NSColor.whiteColor];
+    [button addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+        [button.heightAnchor constraintEqualToConstant:height],
+        [button.widthAnchor constraintGreaterThanOrEqualToAnchor:label.widthAnchor constant:28],
+    ]];
     return button;
 }
 
-- (NSStackView *)chipRow:(NSArray<NSView *> *)views {
-    NSStackView *row = [self horizontal:views spacing:6];
-    row.distribution = NSStackViewDistributionFillEqually;
-    row.translatesAutoresizingMaskIntoConstraints = NO;
+- (KAPressable *)presetTile:(NSString *)title minutes:(NSInteger)minutes {
+    KAPressable *tile = [self pressable:KAPressStyleTile title:title action:@selector(startPreset:)];
+    tile.tag = minutes;
+    NSArray<NSString *> *parts = [title componentsSeparatedByString:@" "];
+    NSTextField *number = [self label:parts.firstObject font:KARoundedFont(21, NSFontWeightSemibold) color:NSColor.labelColor];
+    NSTextField *unit = [self label:parts.lastObject font:[NSFont systemFontOfSize:11 weight:NSFontWeightMedium] color:NSColor.secondaryLabelColor];
+    NSStackView *stack = [self vertical:@[number, unit] spacing:0];
+    stack.alignment = NSLayoutAttributeCenterX;
+    [tile addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.centerXAnchor constraintEqualToAnchor:tile.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:tile.centerYAnchor],
+        [tile.heightAnchor constraintEqualToConstant:56],
+    ]];
+    return tile;
+}
+
+- (NSImageView *)chevron {
+    NSImageView *chevron = [NSImageView new];
+    chevron.translatesAutoresizingMaskIntoConstraints = NO;
+    chevron.imageScaling = NSImageScaleNone;
+    chevron.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:10 weight:NSFontWeightBold];
+    chevron.contentTintColor = NSColor.tertiaryLabelColor;
+    chevron.image = [NSImage imageWithSystemSymbolName:@"chevron.right" accessibilityDescription:nil];
+    [chevron.widthAnchor constraintEqualToConstant:14].active = YES;
+    return chevron;
+}
+
+// One action row: badge, title (and optional second line), optional trailing
+// accessory. The whole row is the click target and highlights on hover.
+- (KAPressable *)row:(NSString *)title badge:(KABadge *)badge subtitle:(NSTextField *)subtitle trailing:(NSView *)trailing action:(SEL)action {
+    KAPressable *row = [self pressable:KAPressStyleRow title:title action:action];
+    NSTextField *titleLabel = [self label:title font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
+    NSView *text = subtitle ? [self vertical:@[titleLabel, subtitle] spacing:1] : titleLabel;
+    NSMutableArray<NSView *> *items = [NSMutableArray arrayWithObjects:badge, text, [self spacer], nil];
+    if (trailing) [items addObject:trailing];
+    NSStackView *line = [self horizontal:items spacing:10];
+    [row addSubview:line];
+    [NSLayoutConstraint activateConstraints:@[
+        [line.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:kRowPad],
+        [line.trailingAnchor constraintEqualToAnchor:row.trailingAnchor constant:-kRowPad],
+        [line.topAnchor constraintGreaterThanOrEqualToAnchor:row.topAnchor constant:5],
+        [line.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        [row.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [row.widthAnchor constraintEqualToConstant:kContentWidth],
+    ]];
     return row;
 }
 
-- (NSButton *)primary:(NSString *)title action:(SEL)action {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
-    button.bordered = NO;
-    button.wantsLayer = YES;
-    button.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    NSSize text = [title sizeWithAttributes:@{NSFontAttributeName: button.font}];
-    [button.widthAnchor constraintGreaterThanOrEqualToConstant:ceil(text.width) + 28].active = YES;
-    [button.heightAnchor constraintEqualToConstant:32].active = YES;
-    return button;
-}
-
-- (NSButton *)minor:(NSString *)title wide:(NSString *)wide action:(SEL)action {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
-    button.bordered = NO;
-    button.wantsLayer = YES;
-    button.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    NSSize text = [(wide ?: title) sizeWithAttributes:@{NSFontAttributeName: button.font}];
-    [button.widthAnchor constraintEqualToConstant:ceil(text.width) + 22].active = YES;
-    [button.heightAnchor constraintEqualToConstant:28].active = YES;
-    [self.minorButtons addObject:button];
-    return button;
-}
-
-- (NSTextField *)numberField:(NSInteger)value max:(NSInteger)max digits:(NSInteger)digits {
-    NSTextField *field = [NSTextField new];
+- (KANumberField *)numberField:(NSInteger)value max:(NSInteger)max digits:(NSInteger)digits {
+    KANumberField *field = [KANumberField new];
     field.font = [NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightMedium];
     field.alignment = NSTextAlignmentCenter;
-    field.integerValue = value;
-    field.delegate = self;
     field.bezeled = NO;
     field.bordered = NO;
-    field.drawsBackground = YES;
+    field.drawsBackground = NO;
     field.focusRingType = NSFocusRingTypeNone;
-    field.wantsLayer = YES;
-    field.layer.masksToBounds = YES;
-    field.layer.cornerRadius = 8;
+    field.textColor = NSColor.labelColor;
+    field.delegate = self;
     field.translatesAutoresizingMaskIntoConstraints = NO;
     NSNumberFormatter *formatter = [NSNumberFormatter new];
     formatter.allowsFloats = NO;
@@ -208,274 +980,285 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     formatter.usesGroupingSeparator = NO;
     formatter.minimumIntegerDigits = digits;
     field.formatter = formatter;
-    [field.widthAnchor constraintEqualToConstant:48].active = YES;
-    [field.heightAnchor constraintEqualToConstant:32].active = YES;
+    field.integerValue = value;
     return field;
 }
 
-- (NSView *)cardWrapping:(NSStackView *)inner {
-    NSView *card = [NSView new];
-    card.wantsLayer = YES;
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    inner.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:inner];
+- (KASurface *)well:(KANumberField *)field {
+    KASurface *well = [[KASurface alloc] initWithStyle:KASurfaceStyleWell];
+    well.clickTarget = field;
+    field.well = well;
+    [well addSubview:field];
     [NSLayoutConstraint activateConstraints:@[
-        [inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:kCardPad],
-        [inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-kCardPad],
-        [inner.topAnchor constraintEqualToAnchor:card.topAnchor constant:kCardPad],
-        [inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-kCardPad],
+        [field.leadingAnchor constraintEqualToAnchor:well.leadingAnchor constant:4],
+        [field.trailingAnchor constraintEqualToAnchor:well.trailingAnchor constant:-4],
+        [field.centerYAnchor constraintEqualToAnchor:well.centerYAnchor],
+        [well.widthAnchor constraintEqualToConstant:44],
+        [well.heightAnchor constraintEqualToConstant:28],
     ]];
-    [self.cards addObject:card];
-    return card;
+    return well;
 }
 
-- (NSStackView *)horizontal:(NSArray<NSView *> *)views spacing:(CGFloat)spacing {
-    NSStackView *stack = [NSStackView stackViewWithViews:views];
-    stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-    stack.alignment = NSLayoutAttributeCenterY;
-    stack.spacing = spacing;
-    return stack;
+- (NSTextField *)unit:(NSString *)text {
+    return [self label:text font:[NSFont systemFontOfSize:12] color:NSColor.secondaryLabelColor];
 }
 
-- (NSView *)hairline {
-    NSView *line = [NSView new];
-    line.wantsLayer = YES;
-    line.translatesAutoresizingMaskIntoConstraints = NO;
-    [line.heightAnchor constraintEqualToConstant:1].active = YES;
-    [self.hairlines addObject:line];
-    return line;
+// The inline form that opens under 自定义时长 / 直到某个钟点, indented to the
+// title column so it reads as part of that row.
+- (NSView *)form:(NSStackView *)fields help:(NSTextField *)help {
+    [fields.widthAnchor constraintEqualToConstant:kTextWidth].active = YES;
+    NSStackView *stack = [self vertical:@[fields, help] spacing:7];
+    NSView *box = [NSView new];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:stack];
+    [self pin:stack in:box insets:NSEdgeInsetsMake(4, kTextColumn, 10, kRowPad)];
+    [box.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
+    return box;
 }
 
-- (NSView *)formWithFields:(NSArray<NSView *> *)fields help:(NSTextField *)help {
-    NSView *line = [self hairline];
-    NSStackView *row = [self horizontal:fields spacing:6];
-    NSStackView *form = [NSStackView stackViewWithViews:@[line, row, help]];
-    form.orientation = NSUserInterfaceLayoutOrientationVertical;
-    form.alignment = NSLayoutAttributeLeading;
-    form.spacing = 8;
-    form.translatesAutoresizingMaskIntoConstraints = NO;
-    [form setCustomSpacing:10 afterView:line];
-    [row.widthAnchor constraintEqualToAnchor:form.widthAnchor].active = YES;
-    [help.widthAnchor constraintEqualToAnchor:form.widthAnchor].active = YES;
-    return form;
-}
-
-- (NSButton *)tabButton:(NSString *)title action:(SEL)action {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
-    button.bordered = NO;
-    button.wantsLayer = YES;
-    button.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    [button.heightAnchor constraintEqualToConstant:30].active = YES;
-    [button setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+// Small push button sized to its title, so 录制 → 正在录制 grows leftwards.
+- (KAPressable *)secondary:(NSString *)title action:(SEL)action {
+    KAPressable *button = [self pressable:KAPressStyleSecondary title:title action:action];
+    NSTextField *label = [self label:title font:[NSFont systemFontOfSize:12] color:NSColor.labelColor];
+    button.label = label;
+    [button addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+        [button.heightAnchor constraintEqualToConstant:22],
+        [button.widthAnchor constraintEqualToAnchor:label.widthAnchor constant:22],
+    ]];
     return button;
 }
 
-- (void)build {
-    self.sessionTab = [self tabButton:@"会话" action:@selector(showSession:)];
-    self.settingsTab = [self tabButton:@"设置" action:@selector(showSettings:)];
-    NSStackView *tabs = [self horizontal:@[self.sessionTab, self.settingsTab] spacing:2];
-    tabs.distribution = NSStackViewDistributionFillEqually;
-    tabs.translatesAutoresizingMaskIntoConstraints = NO;
+- (NSTextField *)settingTitle:(NSString *)text {
+    return [self label:text font:[NSFont systemFontOfSize:13 weight:NSFontWeightMedium] color:NSColor.labelColor];
+}
 
-    self.tabTrack = [NSView new];
-    self.tabTrack.wantsLayer = YES;
-    self.tabTrack.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.tabTrack addSubview:tabs];
-    [self.tabTrack.heightAnchor constraintEqualToConstant:34].active = YES;
+// One block of the settings list: a title line with its control, then notes.
+- (NSView *)setting:(NSArray<NSView *> *)views {
+    NSStackView *stack = [self vertical:views spacing:4];
+    for (NSView *view in views) {
+        if (![view isKindOfClass:[NSTextField class]]) [view.widthAnchor constraintEqualToConstant:kInnerWidth].active = YES;
+    }
+    return [self padded:stack top:11 bottom:12];
+}
+
+#pragma mark Layout
+
+- (KAPressable *)segment:(NSString *)title action:(SEL)action {
+    KAPressable *segment = [self pressable:KAPressStyleSegment title:title action:action];
+    NSTextField *label = [self label:title font:[NSFont systemFontOfSize:12.5 weight:NSFontWeightMedium] color:NSColor.labelColor];
+    segment.label = label;
+    [segment addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
-        [tabs.leadingAnchor constraintEqualToAnchor:self.tabTrack.leadingAnchor constant:2],
-        [tabs.trailingAnchor constraintEqualToAnchor:self.tabTrack.trailingAnchor constant:-2],
-        [tabs.topAnchor constraintEqualToAnchor:self.tabTrack.topAnchor constant:2],
-        [tabs.bottomAnchor constraintEqualToAnchor:self.tabTrack.bottomAnchor constant:-2],
+        [label.centerXAnchor constraintEqualToAnchor:segment.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:segment.centerYAnchor],
     ]];
+    return segment;
+}
 
-    self.kicker = [self label:@"正常休眠" size:16 weight:NSFontWeightSemibold muted:NO];
-    self.detail = [self wrapping:@"屏幕和系统都按系统设置 · 接通电源" size:13];
-    self.presetRow = [self chipRow:@[
-        [self gridChip:@"30 分钟" action:@selector(startPreset:) tag:30],
-        [self gridChip:@"1 小时" action:@selector(startPreset:) tag:60],
-        [self gridChip:@"2 小时" action:@selector(startPreset:) tag:120],
-        [self gridChip:@"4 小时" action:@selector(startPreset:) tag:240],
+- (NSView *)buildTabs {
+    KASegmented *tabs = [[KASegmented alloc] initWithSegments:@[
+        [self segment:@"会话" action:@selector(showSession:)],
+        [self segment:@"设置" action:@selector(showSettings:)],
     ]];
-    self.customButton = [self gridChip:@"自定义时长" action:@selector(toggleCustom:) tag:0];
-    self.clockButton = [self gridChip:@"直到某个钟点" action:@selector(toggleClock:) tag:0];
-    self.modeRow = [self chipRow:@[
-        self.customButton,
-        self.clockButton,
-        [self gridChip:@"直到我关掉" action:@selector(startForever:) tag:0],
+    [NSLayoutConstraint activateConstraints:@[
+        [tabs.widthAnchor constraintEqualToConstant:kContentWidth],
+        [tabs.heightAnchor constraintEqualToConstant:26],
     ]];
-    self.foreverHint = [self wrapping:@"直到我关掉时，电量到 20% 仍会结束。" size:12];
+    self.tabs = tabs;
+    return tabs;
+}
+
+- (NSView *)buildHero {
+    self.heroBadge = [[KABadge alloc] initWithSymbol:@"moon.zzz.fill" diameter:kHeroBadge pointSize:14];
+    self.kicker = [self label:@"正常休眠" font:[NSFont systemFontOfSize:15 weight:NSFontWeightSemibold] color:NSColor.labelColor];
+    self.detail = [self note:@"屏幕和系统都按系统设置 · 接通电源" size:12 width:kTextWidth];
+    NSStackView *text = [self vertical:@[self.kicker, self.detail] spacing:2];
+    // Centre the larger header badge on the same axis as the row badges so the
+    // title column is shared.
+    CGFloat badgeLead = kRowPad - (kHeroBadge - kBadge) / 2;
+    NSStackView *hero = [self horizontal:@[self.heroBadge, text] spacing:kTextColumn - badgeLead - kHeroBadge];
+    hero.alignment = NSLayoutAttributeCenterY;
+    NSView *box = [NSView new];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:hero];
+    [self pin:hero in:box insets:NSEdgeInsetsMake(2, badgeLead, 2, kRowPad)];
+    [box.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
+    return box;
+}
+
+- (NSView *)buildStarters {
+    NSStackView *presets = [self horizontal:@[
+        [self presetTile:@"30 分钟" minutes:30],
+        [self presetTile:@"1 小时" minutes:60],
+        [self presetTile:@"2 小时" minutes:120],
+        [self presetTile:@"4 小时" minutes:240],
+    ] spacing:8];
+    presets.distribution = NSStackViewDistributionFillEqually;
+    [presets.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
 
     self.hoursField = [self numberField:0 max:23 digits:1];
     self.minutesField = [self numberField:45 max:59 digits:1];
-    self.customHelp = [self wrapping:@"最短 1 分钟。" size:12];
-    self.customStart = [self primary:@"开始" action:@selector(startCustom:)];
-    NSView *customSpacer = [NSView new];
-    [customSpacer setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    self.customForm = [self formWithFields:@[
-        self.hoursField, [self label:@"小时" size:13 weight:NSFontWeightRegular muted:YES],
-        self.minutesField, [self label:@"分钟" size:13 weight:NSFontWeightRegular muted:YES],
-        customSpacer, self.customStart,
-    ] help:self.customHelp];
+    self.customHelp = [self note:@"最短 1 分钟。" size:11 width:kTextWidth];
+    self.customStart = [self primary:@"开始" action:@selector(startCustom:) height:28];
+    [self.customStart.widthAnchor constraintEqualToConstant:58].active = YES;
+    NSTextField *hoursUnit = [self unit:@"小时"];
+    NSStackView *customFields = [self horizontal:@[
+        [self well:self.hoursField], hoursUnit,
+        [self well:self.minutesField], [self unit:@"分钟"],
+        [self spacer], self.customStart,
+    ] spacing:5];
+    [customFields setCustomSpacing:10 afterView:hoursUnit];
+    self.customForm = [self form:customFields help:self.customHelp];
 
     self.clockHourField = [self numberField:7 max:23 digits:2];
     self.clockMinuteField = [self numberField:30 max:59 digits:2];
-    self.clockHelp = [self wrapping:@"" size:12];
-    self.clockStart = [self primary:@"开始" action:@selector(startClock:)];
-    NSView *clockSpacer = [NSView new];
-    [clockSpacer setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSTextField *colon = [self label:@":" size:15 weight:NSFontWeightSemibold muted:NO];
-    self.clockForm = [self formWithFields:@[
-        self.clockHourField, colon, self.clockMinuteField, clockSpacer, self.clockStart,
-    ] help:self.clockHelp];
+    self.clockHelp = [self note:@"" size:11 width:kTextWidth];
+    self.clockStart = [self primary:@"开始" action:@selector(startClock:) height:28];
+    [self.clockStart.widthAnchor constraintEqualToConstant:58].active = YES;
+    NSTextField *colon = [self label:@":" font:[NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightSemibold] color:NSColor.secondaryLabelColor];
+    NSStackView *clockFields = [self horizontal:@[
+        [self well:self.clockHourField], colon, [self well:self.clockMinuteField],
+        [self spacer], self.clockStart,
+    ] spacing:4];
+    self.clockForm = [self form:clockFields help:self.clockHelp];
 
-    self.starters = [NSStackView stackViewWithViews:@[self.presetRow, self.modeRow, self.foreverHint, self.customForm, self.clockForm]];
-    self.starters.orientation = NSUserInterfaceLayoutOrientationVertical;
-    self.starters.alignment = NSLayoutAttributeLeading;
-    self.starters.spacing = 8;
-    self.starters.detachesHiddenViews = YES;
-    [self.starters setCustomSpacing:6 afterView:self.presetRow];
-    [self.starters setCustomSpacing:12 afterView:self.foreverHint];
+    self.customBadge = [[KABadge alloc] initWithSymbol:@"timer" diameter:kBadge pointSize:12];
+    self.customChevron = [self chevron];
+    self.customRow = [self row:@"自定义时长" badge:self.customBadge subtitle:nil trailing:self.customChevron action:@selector(toggleCustom:)];
 
-    self.screenButton = [self gridChip:@"屏幕保持常亮" action:@selector(toggleScreen:) tag:0];
-    self.stopButton = [self primary:@"结束保持" action:@selector(stopSession:)];
-    [self.stopButton setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    [self.stopButton setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    self.runningBox = [self horizontal:@[self.screenButton, self.stopButton] spacing:8];
-    self.runningBox.distribution = NSStackViewDistributionFillEqually;
+    self.clockBadge = [[KABadge alloc] initWithSymbol:@"clock" diameter:kBadge pointSize:12];
+    self.clockChevron = [self chevron];
+    self.clockRow = [self row:@"直到某个钟点" badge:self.clockBadge subtitle:nil trailing:self.clockChevron action:@selector(toggleClock:)];
 
-    NSStackView *sessionInner = [NSStackView stackViewWithViews:@[self.kicker, self.detail, self.starters, self.runningBox]];
-    sessionInner.orientation = NSUserInterfaceLayoutOrientationVertical;
-    sessionInner.alignment = NSLayoutAttributeLeading;
-    sessionInner.spacing = 8;
-    sessionInner.detachesHiddenViews = YES;
-    [sessionInner setCustomSpacing:2 afterView:self.kicker];
-    [sessionInner setCustomSpacing:16 afterView:self.detail];
-    self.sessionCard = [self cardWrapping:sessionInner];
+    self.foreverHint = [self note:@"直到我关掉时，电量到 20% 仍会结束。" size:11 width:kTextWidth];
+    KABadge *foreverBadge = [[KABadge alloc] initWithSymbol:@"infinity" diameter:kBadge pointSize:12];
+    KAPressable *foreverRow = [self row:@"直到我关掉" badge:foreverBadge subtitle:self.foreverHint trailing:nil action:@selector(startForever:)];
 
-    self.floorSlider = [NSSlider sliderWithValue:20 minValue:10 maxValue:50 target:self action:@selector(floorChanged:)];
+    NSStackView *modes = [self vertical:@[self.customRow, self.customForm, self.clockRow, self.clockForm, foreverRow] spacing:0];
+
+    NSStackView *starters = [self vertical:@[presets, modes] spacing:8];
+    self.starters = starters;
+    return starters;
+}
+
+- (NSView *)buildRunning {
+    self.screenBadge = [[KABadge alloc] initWithSymbol:@"display" diameter:kBadge pointSize:12];
+    self.screenToggle = [KAToggle new];
+    KAPressable *screenRow = [self row:@"屏幕保持常亮" badge:self.screenBadge subtitle:nil trailing:self.screenToggle action:@selector(toggleScreen:)];
+
+    self.stopButton = [self primary:@"结束保持" action:@selector(stopSession:) height:30];
+    [self.stopButton.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
+
+    NSStackView *box = [self vertical:@[screenRow, self.stopButton] spacing:10];
+    self.runningBox = box;
+    return box;
+}
+
+- (NSView *)buildSettings {
+    self.floorSlider = [NSSlider new];
+    self.floorSlider.cell = [KASliderCell new];
+    self.floorSlider.minValue = 10;
+    self.floorSlider.maxValue = 50;
+    self.floorSlider.doubleValue = 20;
     self.floorSlider.continuous = YES;
+    self.floorSlider.target = self;
+    self.floorSlider.action = @selector(floorChanged:);
     self.floorSlider.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.floorSlider setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    self.floorValue = [self label:@"20%" size:13 weight:NSFontWeightSemibold muted:NO];
-    self.floorValue.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightSemibold];
+    self.floorSlider.accessibilityLabel = @"电量下限";
+    self.floorValue = [self label:@"20%" font:[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium] color:NSColor.secondaryLabelColor];
     self.floorValue.alignment = NSTextAlignmentRight;
-    [self.floorValue.widthAnchor constraintGreaterThanOrEqualToConstant:40].active = YES;
-    NSTextField *floorTitle = [self label:@"电量下限" size:13 weight:NSFontWeightSemibold muted:NO];
-    NSTextField *floorDesc = [self wrapping:@"低于这个电量就结束会话，回到正常休眠。「直到我关掉」也一样。" size:12];
-    NSStackView *floorRow = [self horizontal:@[self.floorSlider, self.floorValue] spacing:10];
+    NSStackView *floorTop = [self horizontal:@[[self settingTitle:@"电量下限"], [self spacer], self.floorValue] spacing:8];
+    NSTextField *floorDesc = [self note:@"低于这个电量就结束会话，回到正常休眠。「直到我关掉」也一样。" size:11 width:kInnerWidth];
+    NSView *floorSection = [self setting:@[floorTop, self.floorSlider, floorDesc]];
+    NSStackView *floorStack = (NSStackView *)floorSection.subviews.firstObject;
+    [floorStack setCustomSpacing:3 afterView:floorTop];
+    [floorStack setCustomSpacing:3 afterView:self.floorSlider];
 
-    self.loginSwitch = [NSSwitch new];
+    self.loginSwitch = [KAToggle new];
     self.loginSwitch.target = self;
     self.loginSwitch.action = @selector(loginChanged:);
-    self.loginDesc = [self wrapping:@"启动后只留在菜单栏，不会自己开始会话。" size:12];
-    NSTextField *loginTitle = [self label:@"登录时启动" size:13 weight:NSFontWeightSemibold muted:NO];
+    self.loginSwitch.accessibilityLabel = @"登录时启动";
+    self.loginDesc = [self note:@"启动后只留在菜单栏，不会自己开始会话。" size:11 width:kInnerWidth];
+    NSStackView *loginTop = [self horizontal:@[[self settingTitle:@"登录时启动"], [self spacer], self.loginSwitch] spacing:8];
+    NSView *loginSection = [self setting:@[loginTop, self.loginDesc]];
 
-    self.keycap = [self label:@"" size:12 weight:NSFontWeightMedium muted:NO];
-    self.keycap.alignment = NSTextAlignmentCenter;
-    self.keycap.wantsLayer = YES;
-    self.keycap.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.keycap.heightAnchor constraintEqualToConstant:28].active = YES;
-    self.keycapWidth = [self.keycap.widthAnchor constraintEqualToConstant:44];
-    self.keycapWidth.active = YES;
-    self.recordButton = [self minor:@"录制" wide:@"正在录制" action:@selector(recordShortcut:)];
-    self.clearButton = [self minor:@"清除" wide:nil action:@selector(clearShortcutAction:)];
-    self.keyDesc = [self wrapping:@"默认不设置，避免占用已有的组合键。" size:12];
-    NSTextField *keyTitle = [self label:@"快捷键" size:13 weight:NSFontWeightSemibold muted:NO];
-    NSStackView *keys = [self horizontal:@[self.keycap, self.recordButton, self.clearButton] spacing:6];
-    keys.detachesHiddenViews = YES;
+    self.keycap = [self label:@"" font:[NSFont systemFontOfSize:12 weight:NSFontWeightSemibold] color:NSColor.labelColor];
+    self.keycapBox = [[KASurface alloc] initWithStyle:KASurfaceStyleKeycap];
+    [self.keycapBox addSubview:self.keycap];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.keycap.leadingAnchor constraintEqualToAnchor:self.keycapBox.leadingAnchor constant:7],
+        [self.keycap.trailingAnchor constraintEqualToAnchor:self.keycapBox.trailingAnchor constant:-7],
+        [self.keycap.centerYAnchor constraintEqualToAnchor:self.keycapBox.centerYAnchor],
+        [self.keycapBox.heightAnchor constraintEqualToConstant:22],
+        [self.keycapBox.widthAnchor constraintGreaterThanOrEqualToConstant:32],
+    ]];
+    self.recordButton = [self secondary:@"录制" action:@selector(recordShortcut:)];
+    self.clearButton = [self secondary:@"清除" action:@selector(clearShortcutAction:)];
+    self.keyDesc = [self note:@"默认不设置，避免占用已有的组合键。" size:11 width:kInnerWidth];
+    NSStackView *keys = [self horizontal:@[self.keycapBox, self.recordButton, self.clearButton] spacing:6];
+    NSStackView *keyTop = [self horizontal:@[[self settingTitle:@"快捷键"], [self spacer], keys] spacing:8];
+    NSView *keySection = [self setting:@[keyTop, self.keyDesc]];
 
-    self.noteSwitch = [NSSwitch new];
+    self.noteSwitch = [KAToggle new];
     self.noteSwitch.target = self;
     self.noteSwitch.action = @selector(notesChanged:);
-    NSTextField *noteTitle = [self label:@"通知" size:13 weight:NSFontWeightSemibold muted:NO];
-    NSTextField *noteDesc = [self wrapping:@"只在时间到，或因电量、合盖结束时出现。关掉也不影响菜单栏里的状态。" size:12];
+    self.noteSwitch.accessibilityLabel = @"通知";
+    NSTextField *noteDesc = [self note:@"只在时间到，或因电量、合盖结束时出现。关掉也不影响菜单栏里的状态。" size:11 width:kInnerWidth];
+    NSStackView *noteTop = [self horizontal:@[[self settingTitle:@"通知"], [self spacer], self.noteSwitch] spacing:8];
+    NSView *noteSection = [self setting:@[noteTop, noteDesc]];
 
-    NSView *loginSpacer = [NSView new];
-    NSView *keySpacer = [NSView new];
-    NSView *noteSpacer = [NSView new];
-    for (NSView *spacer in @[loginSpacer, keySpacer, noteSpacer]) {
-        [spacer setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    }
-    NSStackView *loginTop = [self horizontal:@[loginTitle, loginSpacer, self.loginSwitch] spacing:8];
-    NSStackView *keyTop = [self horizontal:@[keyTitle, keySpacer, keys] spacing:8];
-    NSStackView *noteTop = [self horizontal:@[noteTitle, noteSpacer, self.noteSwitch] spacing:8];
+    return [self vertical:@[
+        floorSection, [self rule],
+        loginSection, [self rule],
+        keySection, [self rule],
+        noteSection,
+    ] spacing:0];
+}
 
-    NSStackView *settingsInner = [NSStackView stackViewWithViews:@[
-        floorTitle, floorRow, floorDesc, [self hairline],
-        loginTop, self.loginDesc, [self hairline],
-        keyTop, self.keyDesc, [self hairline],
-        noteTop, noteDesc,
-    ]];
-    settingsInner.orientation = NSUserInterfaceLayoutOrientationVertical;
-    settingsInner.alignment = NSLayoutAttributeLeading;
-    settingsInner.spacing = 8;
-    [settingsInner setCustomSpacing:6 afterView:floorTitle];
-    [settingsInner setCustomSpacing:16 afterView:floorDesc];
-    [settingsInner setCustomSpacing:6 afterView:loginTop];
-    [settingsInner setCustomSpacing:16 afterView:self.loginDesc];
-    [settingsInner setCustomSpacing:6 afterView:keyTop];
-    [settingsInner setCustomSpacing:16 afterView:self.keyDesc];
-    [settingsInner setCustomSpacing:6 afterView:noteTop];
-    self.settingsCard = [self cardWrapping:settingsInner];
-
-    self.footerLine = [NSView new];
-    self.footerLine.wantsLayer = YES;
-    self.footerLine.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.footerLine.heightAnchor constraintEqualToConstant:1].active = YES;
-
-    self.quitButton = [NSButton buttonWithTitle:@"退出" target:self action:@selector(quit:)];
-    self.quitButton.bordered = NO;
-    self.quitButton.wantsLayer = YES;
-    self.quitButton.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
-    self.quitButton.alignment = NSTextAlignmentCenter;
-    self.quitButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.quitButton.heightAnchor constraintEqualToConstant:36].active = YES;
-    [(NSButtonCell *)self.quitButton.cell setHighlightsBy:NSContentsCellMask];
-
-    self.outer = [NSStackView stackViewWithViews:@[self.tabTrack, self.sessionCard, self.settingsCard]];
-    self.outer.orientation = NSUserInterfaceLayoutOrientationVertical;
-    self.outer.alignment = NSLayoutAttributeLeading;
-    self.outer.spacing = 10;
-    self.outer.detachesHiddenViews = YES;
-    self.outer.translatesAutoresizingMaskIntoConstraints = NO;
-
-    NSView *body = [NSView new];
-    body.translatesAutoresizingMaskIntoConstraints = NO;
-    [body addSubview:self.outer];
+- (NSView *)buildFooter {
+    KAPressable *quitRow = [self pressable:KAPressStyleRow title:@"退出" action:@selector(quit:)];
+    NSTextField *quitLabel = [self label:@"退出" font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
+    [quitRow addSubview:quitLabel];
     [NSLayoutConstraint activateConstraints:@[
-        [self.outer.leadingAnchor constraintEqualToAnchor:body.leadingAnchor constant:kMargin],
-        [self.outer.trailingAnchor constraintEqualToAnchor:body.trailingAnchor constant:-kMargin],
-        [self.outer.topAnchor constraintEqualToAnchor:body.topAnchor constant:kMargin],
-        [self.outer.bottomAnchor constraintEqualToAnchor:body.bottomAnchor constant:-kMargin],
-        [self.outer.widthAnchor constraintEqualToConstant:kStackWidth],
+        [quitLabel.leadingAnchor constraintEqualToAnchor:quitRow.leadingAnchor constant:kRowPad],
+        [quitLabel.centerYAnchor constraintEqualToAnchor:quitRow.centerYAnchor],
+        [quitRow.heightAnchor constraintEqualToConstant:26],
+        [quitRow.widthAnchor constraintEqualToConstant:kContentWidth],
     ]];
+    return quitRow;
+}
 
-    self.column = [NSStackView stackViewWithViews:@[body, self.footerLine, self.quitButton]];
-    self.column.orientation = NSUserInterfaceLayoutOrientationVertical;
-    self.column.alignment = NSLayoutAttributeLeading;
-    self.column.spacing = 0;
-    self.column.translatesAutoresizingMaskIntoConstraints = NO;
+- (void)build {
+    NSView *tabs = [self buildTabs];
+
+    NSView *hero = [self buildHero];
+    NSView *starters = [self buildStarters];
+    NSView *running = [self buildRunning];
+    NSStackView *sessionPane = [self vertical:@[hero, starters, running] spacing:14];
+    self.sessionPane = sessionPane;
+    self.settingsPane = [self buildSettings];
+
+    NSView *footerRule = [self rule];
+    NSView *quit = [self buildFooter];
+
+    self.column = [self vertical:@[tabs, sessionPane, self.settingsPane, footerRule, quit] spacing:0];
+    self.column.edgeInsets = NSEdgeInsetsMake(kInset, kInset, 6, kInset);
+    [self.column setCustomSpacing:14 afterView:tabs];
+    [self.column setCustomSpacing:8 afterView:sessionPane];
+    [self.column setCustomSpacing:2 afterView:self.settingsPane];
+    [self.column setCustomSpacing:5 afterView:footerRule];
     [self.view addSubview:self.column];
     [NSLayoutConstraint activateConstraints:@[
         [self.column.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.column.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [self.column.widthAnchor constraintEqualToConstant:kPanelWidth],
     ]];
-    for (NSView *view in @[body, self.footerLine, self.quitButton]) {
-        [view.widthAnchor constraintEqualToConstant:kPanelWidth].active = YES;
-    }
-    for (NSView *view in @[self.tabTrack, self.sessionCard, self.settingsCard]) {
-        [view.widthAnchor constraintEqualToAnchor:self.outer.widthAnchor].active = YES;
-    }
-    for (NSView *view in @[self.starters, self.runningBox, self.customForm, self.clockForm, self.presetRow, self.modeRow, floorRow, loginTop, keyTop, noteTop]) {
-        [view.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
-    }
-    for (NSView *line in self.hairlines) {
-        [line.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
-    }
 }
+
+#pragma mark State
 
 - (void)render {
     if (!self.isViewLoaded) return;
@@ -488,14 +1271,37 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     self.runningBox.hidden = !running;
     self.customForm.hidden = !self.showsCustom;
     self.clockForm.hidden = !self.showsClock;
-    self.sessionCard.hidden = self.showingSettings;
-    self.settingsCard.hidden = !self.showingSettings;
+    self.sessionPane.hidden = self.showingSettings;
+    self.settingsPane.hidden = !self.showingSettings;
+    self.tabs.selectedIndex = self.showingSettings ? 1 : 0;
 
     KAStatusText *status = [self.model currentStatus];
     self.kicker.stringValue = status.kicker;
-    self.detail.stringValue = status.detail;
+    self.detail.stringValue = [self linedDetail:status.detail];
+    switch (status.glyph) {
+        case KAGlyphActive:
+            [self.heroBadge setSymbol:@"sun.max.fill"];
+            self.heroBadge.tone = KAToneAccent;
+            break;
+        case KAGlyphFailed:
+            [self.heroBadge setSymbol:@"exclamationmark"];
+            self.heroBadge.tone = KAToneWarning;
+            break;
+        case KAGlyphIdle:
+            [self.heroBadge setSymbol:@"moon.zzz.fill"];
+            self.heroBadge.tone = KAToneQuiet;
+            break;
+    }
     self.foreverHint.stringValue = [NSString stringWithFormat:@"直到我关掉时，电量到 %ld%% 仍会结束。", (long)self.model.floor];
     [self updateFormHelp];
+
+    self.customBadge.tone = self.showsCustom ? KAToneAccent : KAToneQuiet;
+    self.clockBadge.tone = self.showsClock ? KAToneAccent : KAToneQuiet;
+    self.customChevron.image = [NSImage imageWithSystemSymbolName:self.showsCustom ? @"chevron.down" : @"chevron.right" accessibilityDescription:nil];
+    self.clockChevron.image = [NSImage imageWithSystemSymbolName:self.showsClock ? @"chevron.down" : @"chevron.right" accessibilityDescription:nil];
+    BOOL screenOn = self.model.session.screenOn;
+    self.screenBadge.tone = screenOn ? KAToneAccent : KAToneQuiet;
+    self.screenToggle.state = screenOn ? NSControlStateValueOn : NSControlStateValueOff;
 
     self.loginSwitch.state = self.model.launchAtLogin ? NSControlStateValueOn : NSControlStateValueOff;
     self.noteSwitch.state = self.model.notificationsEnabled ? NSControlStateValueOn : NSControlStateValueOff;
@@ -505,16 +1311,34 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     self.floorValue.stringValue = [NSString stringWithFormat:@"%ld%%", (long)self.model.floor];
     self.loginDesc.stringValue = self.model.loginDetail.length ? self.model.loginDetail : @"启动后只留在菜单栏，不会自己开始会话。";
     self.keycap.stringValue = self.model.shortcutDisplay ?: @"";
-    self.keycap.hidden = self.keycap.stringValue.length == 0;
-    if (!self.keycap.hidden) {
-        NSFont *font = self.keycap.font ?: [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-        NSSize text = [self.keycap.stringValue sizeWithAttributes:@{NSFontAttributeName: font}];
-        self.keycapWidth.constant = MAX(44, ceil(text.width) + 16);
-    }
+    self.keycapBox.hidden = self.keycap.stringValue.length == 0;
     self.recordButton.title = self.model.recording ? @"正在录制" : @"录制";
+    self.recordButton.label.stringValue = self.recordButton.title;
+    self.recordButton.selected = self.model.recording;
     self.keyDesc.stringValue = [self shortcutDescription];
-    [self applyChrome];
     [self updatePreferredSize];
+}
+
+// The status line is a run of facts joined by " · ". When it needs two lines,
+// break between facts instead of leaving a dot at the start of a line.
+- (NSString *)linedDetail:(NSString *)detail {
+    NSArray<NSString *> *parts = [detail componentsSeparatedByString:@" · "];
+    if (parts.count < 2) return detail ?: @"";
+    NSDictionary *attributes = @{NSFontAttributeName: self.detail.font};
+    CGFloat width = kTextWidth - 6;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    NSString *line = nil;
+    for (NSString *part in parts) {
+        NSString *joined = line ? [NSString stringWithFormat:@"%@ · %@", line, part] : part;
+        if (line && [joined sizeWithAttributes:attributes].width > width) {
+            [lines addObject:line];
+            line = part;
+        } else {
+            line = joined;
+        }
+    }
+    if (line) [lines addObject:line];
+    return [lines componentsJoinedByString:@"\n"];
 }
 
 - (NSString *)shortcutDescription {
@@ -548,119 +1372,7 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     }
 }
 
-- (void)applyChrome {
-    [self.view.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        self.view.layer.backgroundColor = KAPanelColor().CGColor;
-        self.tabTrack.layer.cornerRadius = 9;
-        self.tabTrack.layer.masksToBounds = YES;
-        self.tabTrack.layer.backgroundColor = KATrackColor().CGColor;
-        self.footerLine.layer.backgroundColor = KAStrokeColor().CGColor;
-        for (NSView *card in self.cards) {
-            card.layer.cornerRadius = 12;
-            card.layer.masksToBounds = YES;
-            card.layer.backgroundColor = KACardColor().CGColor;
-            card.layer.borderWidth = 1;
-            card.layer.borderColor = KAStrokeColor().CGColor;
-        }
-        for (NSView *line in self.hairlines) {
-            line.layer.backgroundColor = KAStrokeColor().CGColor;
-        }
-        for (NSTextField *label in self.inkLabels) {
-            if (label == self.kicker) continue;
-            label.textColor = KAInkColor();
-        }
-        for (NSTextField *label in self.mutedLabels) label.textColor = KAMutedColor();
-        [self styleKicker];
-        for (NSTextField *field in @[self.hoursField, self.minutesField, self.clockHourField, self.clockMinuteField]) {
-            [self styleField:field];
-        }
-        self.keycap.layer.cornerRadius = 8;
-        self.keycap.layer.borderWidth = 1;
-        self.keycap.layer.borderColor = KAStrokeColor().CGColor;
-        self.keycap.layer.backgroundColor = KAChipColor().CGColor;
-        self.keycap.textColor = KAInkColor();
-        [self styleTab:self.sessionTab selected:!self.showingSettings];
-        [self styleTab:self.settingsTab selected:self.showingSettings];
-        for (NSButton *chip in self.chips) {
-            BOOL selected = (chip == self.customButton && self.showsCustom) ||
-                            (chip == self.clockButton && self.showsClock) ||
-                            (chip == self.screenButton && self.model.session.screenOn);
-            [self styleChip:chip selected:selected];
-        }
-        for (NSButton *button in @[self.customStart, self.clockStart, self.stopButton]) {
-            button.layer.cornerRadius = 8;
-            button.layer.backgroundColor = KAAccentColor().CGColor;
-            button.contentTintColor = NSColor.whiteColor;
-            button.alphaValue = button.enabled ? 1 : 0.38;
-        }
-        for (NSButton *button in self.minorButtons) {
-            BOOL recording = button == self.recordButton && self.model.recording;
-            button.layer.cornerRadius = 8;
-            button.layer.borderWidth = 1;
-            button.layer.backgroundColor = recording ? KAAccentColor().CGColor : KAChipColor().CGColor;
-            button.layer.borderColor = recording ? KAAccentColor().CGColor : KAStrokeColor().CGColor;
-            button.contentTintColor = recording ? NSColor.whiteColor : KAInkColor();
-        }
-        self.quitButton.layer.backgroundColor = NSColor.clearColor.CGColor;
-        self.quitButton.layer.cornerRadius = 0;
-        self.quitButton.contentTintColor = KAQuitColor();
-    }];
-}
-
-- (void)styleKicker {
-    NSString *text = self.kicker.stringValue ?: @"";
-    NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
-    style.lineBreakMode = NSLineBreakByTruncatingTail;
-    self.kicker.attributedStringValue = [[NSAttributedString alloc] initWithString:text attributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:16 weight:NSFontWeightSemibold],
-        NSForegroundColorAttributeName: KAInkColor(),
-        NSKernAttributeName: @(-0.25),
-        NSParagraphStyleAttributeName: style,
-    }];
-}
-
-- (void)styleField:(NSTextField *)field {
-    BOOL focused = field.currentEditor != nil;
-    NSColor *fill = KAChipColor();
-    field.backgroundColor = fill;
-    field.layer.backgroundColor = fill.CGColor;
-    field.layer.cornerRadius = 8;
-    field.layer.borderWidth = focused ? 1.5 : 1;
-    field.layer.borderColor = (focused ? KAAccentColor() : KAStrokeColor()).CGColor;
-    field.textColor = KAInkColor();
-}
-
-- (void)styleTab:(NSButton *)button selected:(BOOL)selected {
-    button.font = [NSFont systemFontOfSize:13 weight:selected ? NSFontWeightSemibold : NSFontWeightMedium];
-    button.layer.cornerRadius = 7;
-    button.layer.masksToBounds = NO;
-    if (selected) {
-        button.layer.backgroundColor = KASelectedTabColor().CGColor;
-        button.contentTintColor = KAInkColor();
-        button.layer.shadowOpacity = 0.08;
-        button.layer.shadowRadius = 1.5;
-        button.layer.shadowOffset = CGSizeMake(0, 1);
-        button.layer.shadowColor = NSColor.blackColor.CGColor;
-    } else {
-        button.layer.backgroundColor = NSColor.clearColor.CGColor;
-        button.contentTintColor = KAMutedColor();
-        button.layer.shadowOpacity = 0;
-    }
-}
-
-- (void)styleChip:(NSButton *)button selected:(BOOL)selected {
-    button.layer.cornerRadius = 8;
-    button.layer.borderWidth = 1;
-    if (selected) {
-        button.layer.backgroundColor = KAAccentSoft().CGColor;
-        button.layer.borderColor = KAAccentLine().CGColor;
-        button.contentTintColor = KAAccentColor();
-    } else {
-        button.layer.backgroundColor = KAChipColor().CGColor;
-        button.layer.borderColor = KAStrokeColor().CGColor;
-        button.contentTintColor = KAInkColor();
-    }
-}
+#pragma mark Actions
 
 - (void)showSession:(id)sender {
     (void)sender;
@@ -688,7 +1400,7 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     [self render];
 }
 
-- (void)startPreset:(NSButton *)sender {
+- (void)startPreset:(KAPressable *)sender {
     self.showingSettings = NO;
     [self.model startDurationMinutes:sender.tag];
 }
@@ -730,11 +1442,11 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     [self.model setFloorPercent:(NSInteger)llround(sender.doubleValue)];
 }
 
-- (void)loginChanged:(NSSwitch *)sender {
+- (void)loginChanged:(KAToggle *)sender {
     [self.model setLaunchAtLoginEnabled:sender.state == NSControlStateValueOn];
 }
 
-- (void)notesChanged:(NSSwitch *)sender {
+- (void)notesChanged:(KAToggle *)sender {
     [self.model updateNotificationsEnabled:sender.state == NSControlStateValueOn];
 }
 
@@ -753,25 +1465,15 @@ static NSColor *KAQuitColor(void) { return KADyn(110 / 255.0, 110 / 255.0, 115 /
     [NSApp terminate:nil];
 }
 
-- (void)controlTextDidBeginEditing:(NSNotification *)notification {
-    NSTextField *field = notification.object;
-    [self styleField:field];
-    field.layer.borderWidth = 1.5;
-    field.layer.borderColor = KAAccentColor().CGColor;
-}
-
 - (void)controlTextDidChange:(NSNotification *)notification {
     (void)notification;
     [self updateFormHelp];
-    if (!self.customStart.enabled) self.customStart.alphaValue = 0.38;
-    else self.customStart.alphaValue = 1;
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)notification {
     NSTextField *field = notification.object;
     BOOL hourField = field == self.hoursField || field == self.clockHourField;
     field.integerValue = [KASessionLogic clamp:field.integerValue min:0 max:(hourField ? 23 : 59)];
-    [self styleField:field];
     [self updateFormHelp];
 }
 

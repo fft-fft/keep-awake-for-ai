@@ -18,7 +18,7 @@ static KAAppDelegate *gDelegate = nil;
 - (int)runLayoutCheck {
     KAAppModel *model = [KAAppModel new];
     KAPanelController *panel = [[KAPanelController alloc] initWithModel:model];
-    NSRect frame = NSMakeRect(-10000, -10000, 420, 700);
+    NSRect frame = NSMakeRect(-10000, -10000, 320, 700);
     NSWindow *window = [[NSWindow alloc] initWithContentRect:frame
                                                     styleMask:NSWindowStyleMaskBorderless
                                                       backing:NSBackingStoreBuffered
@@ -29,7 +29,7 @@ static KAAppDelegate *gDelegate = nil;
     [panel render];
     NSSize size = panel.preferredContentSize;
     fprintf(stderr, "layout %.0f x %.0f\n", size.width, size.height);
-    return (size.width < 400 || size.height < 220) ? 1 : 0;
+    return (size.width < 320 || size.height < 220) ? 1 : 0;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
