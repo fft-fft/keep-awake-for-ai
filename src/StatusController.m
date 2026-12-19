@@ -23,6 +23,10 @@
     self.popover.behavior = NSPopoverBehaviorTransient;
     self.popover.animates = YES;
     self.popover.delegate = self;
+    // Private NSPopover key; without it the panel simply keeps its arrow.
+    if ([self.popover respondsToSelector:NSSelectorFromString(@"setShouldHideAnchor:")]) {
+        [self.popover setValue:@YES forKey:@"shouldHideAnchor"];
+    }
     self.popover.contentViewController = self.panel;
     self.item = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
     self.item.button.target = self;
