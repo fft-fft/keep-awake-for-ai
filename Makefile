@@ -3,7 +3,7 @@ BIN := $(APP)/Contents/MacOS/KeepAwake
 CC := xcrun clang
 SDK := $(shell xcrun --show-sdk-path)
 CFLAGS := -isysroot $(SDK) -fobjc-arc -mmacosx-version-min=14.0 -Wall -Wextra -Wno-deprecated-declarations
-FRAMEWORKS := -framework Cocoa -framework IOKit -framework Carbon -framework UserNotifications -framework ServiceManagement
+FRAMEWORKS := -framework Cocoa -framework QuartzCore -framework IOKit -framework Carbon -framework UserNotifications -framework ServiceManagement
 SRCS := \
 	src/main.m \
 	src/SessionLogic.m \
