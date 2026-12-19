@@ -17,6 +17,8 @@ Thumbs.db
 node_modules/
 dist/
 build/
+*.app
+*.dSYM
 coverage/
 __pycache__/
 *.py[cod]
