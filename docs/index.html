@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keep Awake — 让 Mac 在你离开时继续干活</title>
+  <meta name="description" content="Keep Awake 是一款 macOS 菜单栏应用。盖子开着时，开始一段有上限的保持清醒，屏幕仍可睡眠，系统不因空闲进入睡眠。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --bg-2: #ebe6db;
+      --ink: #1c1b19;
+      --muted: #5e5a53;
+      --line: rgba(28, 27, 25, 0.1);
+      --card: rgba(255, 252, 247, 0.86);
+      --accent: #0a66d8;
+      --accent-ink: #fff;
+      --shadow: 0 24px 60px rgba(48, 38, 20, 0.12);
+      --radius: 22px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141311;
+        --bg-2: #1c1b18;
+        --ink: #f3efe6;
+        --muted: #b3ada2;
+        --line: rgba(243, 239, 230, 0.12);
+        --card: rgba(32, 30, 27, 0.9);
+        --accent: #4c9dff;
+        --accent-ink: #081018;
+        --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(10, 102, 216, 0.12), transparent 55%),
+        radial-gradient(900px 420px at 100% 0%, rgba(196, 146, 74, 0.12), transparent 50%),
+        var(--bg);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    a { color: inherit; }
+    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 64px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; }
+    .mark {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 2.5px solid var(--ink);
+      display: grid; place-items: center;
+    }
+    .mark span {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+    }
+    .nav-links { display: flex; gap: 18px; align-items: center; color: var(--muted); font-size: 14px; }
+    .nav-links a { text-decoration: none; }
+    .nav-links a:hover { color: var(--ink); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 0 18px; border-radius: 999px;
+      text-decoration: none; font-weight: 600; border: 1px solid transparent;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-ghost { border-color: var(--line); background: var(--card); }
+    .hero {
+      display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px;
+      align-items: center; padding: 72px 0 40px;
+    }
+    .kicker {
+      display: inline-block; margin-bottom: 14px;
+      color: var(--accent); font-size: 13px; font-weight: 650; letter-spacing: 0.04em;
+    }
+    h1 { margin: 0 0 16px; font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.03em; }
+    .lead { margin: 0 0 28px; color: var(--muted); font-size: 18px; max-width: 36em; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .hero-note { margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+    .hero-shot {
+      justify-self: end;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .hero-shot img { display: block; width: min(320px, 100%); height: auto; }
+    section { padding: 56px 0; scroll-margin-top: 80px; }
+    h2 { margin: 0 0 12px; font-size: 30px; letter-spacing: -0.03em; scroll-margin-top: 80px; }
+    .section-lead { margin: 0 0 28px; color: var(--muted); max-width: 40em; }
+    .grid-3, .shots, .limits, .steps { display: grid; gap: 16px; }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .shots { grid-template-columns: repeat(3, 1fr); align-items: start; }
+    .card, .shot, .limit, .step {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .card h3, .limit h3, .step h3 { margin: 0 0 8px; font-size: 18px; }
+    .card p, .limit p, .step p { margin: 0; color: var(--muted); }
+    .shot { padding: 16px; text-align: center; }
+    .shot img { width: 100%; height: auto; display: block; }
+    .shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
+    .limits { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: repeat(3, 1fr); counter-reset: step; }
+    .step h3::before {
+      counter-increment: step;
+      content: counter(step);
+      display: inline-grid; place-items: center;
+      width: 24px; height: 24px; margin-right: 8px;
+      border-radius: 50%; background: var(--ink); color: var(--bg);
+      font-size: 13px;
+    }
+    .download-box {
+      display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; align-items: center;
+      padding: 28px; border-radius: 28px; background: var(--bg-2); border: 1px solid var(--line);
+    }
+    .download-box p { color: var(--muted); }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .links a {
+      text-decoration: none; padding: 10px 14px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--card);
+    }
+    footer {
+      padding: 28px 0 48px; color: var(--muted); font-size: 14px;
+      border-top: 1px solid var(--line);
+    }
+    footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    @media (max-width: 860px) {
+      .hero, .grid-3, .shots, .limits, .steps, .download-box { grid-template-columns: 1fr; }
+      .hero { padding-top: 40px; }
+      .hero-shot { justify-self: start; }
+      .nav-links a:not(.btn) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top"><span class="mark" aria-hidden="true"><span></span></span>Keep Awake</a>
+      <nav class="nav-links">
+        <a href="#features">能做什么</a>
+        <a href="#install">安装</a>
+        <a href="#about">关于</a>
+        <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 Mac 版</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <div class="kicker">macOS 菜单栏应用</div>
+        <h1>人离开了，<br>Mac 继续干活。</h1>
+        <p class="lead">Keep Awake 让盖子开着的 Mac 不因空闲进入睡眠。屏幕仍可按系统设置变暗、睡眠、锁屏。时间到了、手动结束、退出或崩溃后，防休眠随之解除。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 1.0.0 安装文件</a>
+          <a class="btn btn-ghost" href="https://github.com/fft-fft/keep-awake-for-ai">查看源码</a>
+        </div>
+        <p class="hero-note">需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。</p>
+      </div>
+      <figure class="hero-shot">
+        <img src="images/panel-session.png" alt="Keep Awake 会话面板，可选择 30 分钟到 4 小时的保持清醒时长">
+      </figure>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>为长时间本机任务准备</h2>
+        <p class="section-lead">本地 AI 代理、编译、下载这类工作，最怕人走开之后机器自己睡着。Keep Awake 把这件事收成菜单栏里的一段有时限会话。</p>
+        <div class="grid-3">
+          <article class="card">
+            <h3>菜单栏里开始</h3>
+            <p>点顶部图标，选 30 分钟、1 小时、2 小时、4 小时，或自定义时长、直到某个钟点。</p>
+          </article>
+          <article class="card">
+            <h3>屏幕可以休息</h3>
+            <p>默认只阻止系统因空闲睡眠。需要屏幕一直亮着时，再打开「屏幕保持常亮」。</p>
+          </article>
+          <article class="card">
+            <h3>到点就恢复</h3>
+            <p>时间到、手动结束、退出或崩溃后，防休眠断言释放。重新打开应用时，从正常休眠开始。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>三个面板，一件事</h2>
+        <p class="section-lead">会话、设置、关于都在同一个菜单栏面板里。</p>
+        <div class="shots">
+          <figure class="shot">
+            <img src="images/panel-session.png" alt="会话面板">
+            <figcaption>会话：选择时长并开始保持清醒</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/panel-settings.png" alt="设置面板">
+            <figcaption>设置：电量下限、登录启动、快捷键和通知</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/panel-about.png" alt="关于面板">
+            <figcaption>关于：打开仓库，或找到开发者反馈问题</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>这一版明确不做的事</h2>
+        <p class="section-lead">能力边界写清楚，避免把菜单栏工具当成合盖方案。</p>
+        <div class="limits">
+          <article class="limit">
+            <h3>合盖并且不插电</h3>
+            <p>合上盖子后，系统仍可能进入睡眠。Keep Awake 不承诺在这种情况下继续保持清醒。如果机器因此睡着，唤醒后不会再显示「保持清醒」。</p>
+          </article>
+          <article class="limit">
+            <h3>不是永久开关</h3>
+            <p>每次都是一段有上限的会话。「直到我关掉」也仍遵守电量下限，默认 20%。登录启动即使打开，也不会自己开始会话。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <h2>安装</h2>
+        <p class="section-lead">下载 DMG，把应用拖进「应用程序」，然后从菜单栏开始用。</p>
+        <div class="steps">
+          <article class="step">
+            <h3>下载</h3>
+            <p>获取 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">KeepAwake-1.0.0.dmg</a>，也可以打开 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases">全部版本</a>。</p>
+          </article>
+          <article class="step">
+            <h3>拖进应用程序</h3>
+            <p>打开安装文件，把 KeepAwake.app 拖到 Applications。应用只出现在菜单栏，没有 Dock 图标。</p>
+          </article>
+          <article class="step">
+            <h3>若系统拦截</h3>
+            <p>这一版是临时签名，没有经过 Apple 公证。若提示无法打开，请在访达里右键应用，选择「打开」，再确认一次。</p>
+          </article>
+        </div>
+        <div class="download-box" style="margin-top: 20px;">
+          <div>
+            <h3 style="margin-top:0;">Keep Awake 1.0.0</h3>
+            <p>SHA-256<br><span class="mono">2a4228eced642d0a6f8d0457211c4358826b51793aca330befee60fd98b465cd</span></p>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载安装文件</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="about">
+      <div class="wrap">
+        <h2>关于与反馈</h2>
+        <p class="section-lead">开发者全平台账号：我叫方方土。问题可以提到 GitHub，也可以在这些主页找到我。</p>
+        <div class="links">
+          <a href="https://github.com/fft-fft/keep-awake-for-ai">GitHub</a>
+          <a href="https://x.com/iamfft">X</a>
+          <a href="https://www.douyin.com/user/MS4wLjABAAAAId0pvgraUL2MkjsNdGXAzYONcGzvJ6MpXg0lkh5bubf3KAMJL7e52Cpavz5F6gox">抖音</a>
+          <a href="https://www.xiaohongshu.com/user/profile/6ae72f94000000000c02f002">小红书</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>Keep Awake · MIT License</div>
+      <div><a href="https://github.com/fft-fft/keep-awake-for-ai">github.com/fft-fft/keep-awake-for-ai</a></div>
+    </div>
+  </footer>
+</body>
+</html>
