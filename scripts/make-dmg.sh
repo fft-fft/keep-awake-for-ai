@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP="$ROOT/KeepAwake.app"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Support/Info.plist")"
+DIST="$ROOT/dist"
+STAGE="$DIST/dmg"
+DMG="$DIST/KeepAwake-${VERSION}.dmg"
+VOL="Keep Awake"
+
+if [[ ! -d "$APP" ]]; then
+  echo "KeepAwake.app is missing. Run make first." >&2
+  exit 1
+fi
+
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+cp -R "$APP" "$STAGE/KeepAwake.app"
+ln -s /Applications "$STAGE/Applications"
+cat > "$STAGE/安装说明.txt" <<'EOF'
+Keep Awake
+
+1. 把 KeepAwake.app 拖到 Applications（应用程序）文件夹。
+2. 打开「应用程序」里的 Keep Awake。它只出现在屏幕顶部菜单栏，没有 Dock 图标。
+3. 如果系统提示无法打开，请在访达里右键 KeepAwake.app，选择「打开」，再确认一次。
+
+需要 macOS 14 或更新。Apple Silicon 和 Intel Mac 都可以用。
+EOF
+
+rm -f "$DMG"
+hdiutil create \
+  -volname "$VOL" \
+  -srcfolder "$STAGE" \
+  -ov \
+  -format UDZO \
+  "$DMG"
+
+echo "$DMG"
