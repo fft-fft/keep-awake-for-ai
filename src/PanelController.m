@@ -459,7 +459,7 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
 
 @end
 
-// Two-way switch for 会话 / 设置. Drawn by hand because NSSegmentedControl
+// Switch for 会话 / 设置 / 关于. Drawn by hand because NSSegmentedControl
 // paints its selection dark grey whenever the popover is not the key window.
 @interface KASegmented : NSView
 @property (nonatomic) NSInteger selectedIndex;
@@ -725,12 +725,24 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
 
 #pragma mark - Panel
 
+typedef NS_ENUM(NSInteger, KAPane) {
+    KAPaneSession = 0,
+    KAPaneSettings = 1,
+    KAPaneAbout = 2,
+};
+
+static NSString * const kGitHubURL = @"https://github.com/fft-fft/keep-awake-for-ai";
+static NSString * const kXURL = @"https://x.com/iamfft";
+static NSString * const kDouyinURL = @"https://www.douyin.com/user/MS4wLjABAAAAId0pvgraUL2MkjsNdGXAzYONcGzvJ6MpXg0lkh5bubf3KAMJL7e52Cpavz5F6gox";
+static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/profile/6ae72f94000000000c02f002";
+
 @interface KAPanelController () <NSTextFieldDelegate>
 @property (nonatomic) KAAppModel *model;
 @property (nonatomic) NSStackView *column;
 @property (nonatomic) KASegmented *tabs;
 @property (nonatomic) NSView *sessionPane;
 @property (nonatomic) NSView *settingsPane;
+@property (nonatomic) NSView *aboutPane;
 @property (nonatomic) KABadge *heroBadge;
 @property (nonatomic) NSTextField *kicker;
 @property (nonatomic) NSTextField *detail;
@@ -769,7 +781,7 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
 @property (nonatomic) NSMutableArray<KAPressable *> *pressables;
 @property (nonatomic) BOOL showsCustom;
 @property (nonatomic) BOOL showsClock;
-@property (nonatomic) BOOL showingSettings;
+@property (nonatomic) KAPane pane;
 @end
 
 @implementation KAPanelController
@@ -1062,6 +1074,7 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     KASegmented *tabs = [[KASegmented alloc] initWithSegments:@[
         [self segment:@"会话" action:@selector(showSession:)],
         [self segment:@"设置" action:@selector(showSettings:)],
+        [self segment:@"关于" action:@selector(showAbout:)],
     ]];
     [NSLayoutConstraint activateConstraints:@[
         [tabs.widthAnchor constraintEqualToConstant:kContentWidth],
@@ -1218,6 +1231,43 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     ] spacing:0];
 }
 
+- (NSView *)aboutHeading:(NSString *)title note:(NSString *)note {
+    NSTextField *heading = [self settingTitle:title];
+    NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:heading];
+    if (note.length) [views addObject:[self note:note size:11 width:kInnerWidth]];
+    return [self padded:[self vertical:views spacing:4] top:11 bottom:6];
+}
+
+- (NSView *)buildAbout {
+    KABadge *githubBadge = [[KABadge alloc] initWithSymbol:@"chevron.left.forwardslash.chevron.right" diameter:kBadge pointSize:11];
+    NSTextField *githubSub = [self note:@"github.com/fft-fft/keep-awake-for-ai" size:11 width:kTextWidth];
+    KAPressable *githubRow = [self row:@"打开仓库" badge:githubBadge subtitle:githubSub trailing:[self chevron] action:@selector(openGitHub:)];
+    githubRow.accessibilityLabel = @"打开此项目的 GitHub 主页";
+
+    KABadge *xBadge = [[KABadge alloc] initWithSymbol:@"at" diameter:kBadge pointSize:12];
+    NSTextField *xSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
+    KAPressable *xRow = [self row:@"X" badge:xBadge subtitle:xSub trailing:[self chevron] action:@selector(openX:)];
+    xRow.accessibilityLabel = @"打开 X 主页";
+
+    KABadge *douyinBadge = [[KABadge alloc] initWithSymbol:@"play.rectangle.fill" diameter:kBadge pointSize:11];
+    NSTextField *douyinSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
+    KAPressable *douyinRow = [self row:@"抖音" badge:douyinBadge subtitle:douyinSub trailing:[self chevron] action:@selector(openDouyin:)];
+    douyinRow.accessibilityLabel = @"打开抖音主页";
+
+    KABadge *xhsBadge = [[KABadge alloc] initWithSymbol:@"book.fill" diameter:kBadge pointSize:11];
+    NSTextField *xhsSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
+    KAPressable *xhsRow = [self row:@"小红书" badge:xhsBadge subtitle:xhsSub trailing:[self chevron] action:@selector(openXiaohongshu:)];
+    xhsRow.accessibilityLabel = @"打开小红书主页";
+
+    return [self vertical:@[
+        [self aboutHeading:@"此项目的 GitHub 主页" note:nil],
+        githubRow,
+        [self rule],
+        [self aboutHeading:@"关注开发者 & 反馈问题" note:@"全平台账号：我叫方方土"],
+        xRow, douyinRow, xhsRow,
+    ] spacing:0];
+}
+
 - (NSView *)buildFooter {
     KAPressable *quitRow = [self pressable:KAPressStyleRow title:@"退出" action:@selector(quit:)];
     NSTextField *quitLabel = [self label:@"退出" font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
@@ -1240,15 +1290,17 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     NSStackView *sessionPane = [self vertical:@[hero, starters, running] spacing:14];
     self.sessionPane = sessionPane;
     self.settingsPane = [self buildSettings];
+    self.aboutPane = [self buildAbout];
 
     NSView *footerRule = [self rule];
     NSView *quit = [self buildFooter];
 
-    self.column = [self vertical:@[tabs, sessionPane, self.settingsPane, footerRule, quit] spacing:0];
+    self.column = [self vertical:@[tabs, sessionPane, self.settingsPane, self.aboutPane, footerRule, quit] spacing:0];
     self.column.edgeInsets = NSEdgeInsetsMake(kInset, kInset, 6, kInset);
     [self.column setCustomSpacing:14 afterView:tabs];
     [self.column setCustomSpacing:8 afterView:sessionPane];
     [self.column setCustomSpacing:2 afterView:self.settingsPane];
+    [self.column setCustomSpacing:2 afterView:self.aboutPane];
     [self.column setCustomSpacing:5 afterView:footerRule];
     [self.view addSubview:self.column];
     [NSLayoutConstraint activateConstraints:@[
@@ -1271,9 +1323,10 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     self.runningBox.hidden = !running;
     self.customForm.hidden = !self.showsCustom;
     self.clockForm.hidden = !self.showsClock;
-    self.sessionPane.hidden = self.showingSettings;
-    self.settingsPane.hidden = !self.showingSettings;
-    self.tabs.selectedIndex = self.showingSettings ? 1 : 0;
+    self.sessionPane.hidden = self.pane != KAPaneSession;
+    self.settingsPane.hidden = self.pane != KAPaneSettings;
+    self.aboutPane.hidden = self.pane != KAPaneAbout;
+    self.tabs.selectedIndex = self.pane;
 
     KAStatusText *status = [self.model currentStatus];
     self.kicker.stringValue = status.kicker;
@@ -1376,14 +1429,45 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
 
 - (void)showSession:(id)sender {
     (void)sender;
-    self.showingSettings = NO;
+    self.pane = KAPaneSession;
     [self render];
 }
 
 - (void)showSettings:(id)sender {
     (void)sender;
-    self.showingSettings = YES;
+    self.pane = KAPaneSettings;
     [self render];
+}
+
+- (void)showAbout:(id)sender {
+    (void)sender;
+    self.pane = KAPaneAbout;
+    [self render];
+}
+
+- (void)openURLString:(NSString *)string {
+    NSURL *url = [NSURL URLWithString:string];
+    if (url) [[NSWorkspace sharedWorkspace] openURL:url];
+}
+
+- (void)openGitHub:(id)sender {
+    (void)sender;
+    [self openURLString:kGitHubURL];
+}
+
+- (void)openX:(id)sender {
+    (void)sender;
+    [self openURLString:kXURL];
+}
+
+- (void)openDouyin:(id)sender {
+    (void)sender;
+    [self openURLString:kDouyinURL];
+}
+
+- (void)openXiaohongshu:(id)sender {
+    (void)sender;
+    [self openURLString:kXiaohongshuURL];
 }
 
 - (void)toggleCustom:(id)sender {
@@ -1401,7 +1485,7 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
 }
 
 - (void)startPreset:(KAPressable *)sender {
-    self.showingSettings = NO;
+    self.pane = KAPaneSession;
     [self.model startDurationMinutes:sender.tag];
 }
 
@@ -1410,7 +1494,7 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     NSInteger hours = [KASessionLogic clamp:self.hoursField.integerValue min:0 max:23];
     NSInteger minutes = [KASessionLogic clamp:self.minutesField.integerValue min:0 max:59];
     if (hours * 60 + minutes < 1) return;
-    self.showingSettings = NO;
+    self.pane = KAPaneSession;
     [self.model startDurationMinutes:hours * 60 + minutes];
 }
 
@@ -1418,13 +1502,13 @@ static NSColor *KASegmentThumbFill(void) { return KAByAppearance(KAWhite(1), KAW
     (void)sender;
     NSInteger hour = [KASessionLogic clamp:self.clockHourField.integerValue min:0 max:23];
     NSInteger minute = [KASessionLogic clamp:self.clockMinuteField.integerValue min:0 max:59];
-    self.showingSettings = NO;
+    self.pane = KAPaneSession;
     [self.model startClockHour:hour minute:minute];
 }
 
 - (void)startForever:(id)sender {
     (void)sender;
-    self.showingSettings = NO;
+    self.pane = KAPaneSession;
     [self.model startForever];
 }
 
