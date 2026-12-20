@@ -12,18 +12,18 @@ Website: https://fft-fft.github.io/keep-awake-for-ai/
 
 ## Download and install
 
-The current version is 1.1.0 and needs macOS 14 or later. The installer supports both Apple Silicon and Intel.
+The current version is 1.1.1 and needs macOS 14 or later. The installer supports both Apple Silicon and Intel.
 
-- Installer: https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg
+- Installer: https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.1/KeepAwake-1.1.1.dmg
 - All releases: https://github.com/fft-fft/keep-awake-for-ai/releases
 
-1. Download and open `KeepAwake-1.1.0.dmg`
+1. Download and open `KeepAwake-1.1.1.dmg`
 2. Drag `KeepAwake.app` into Applications
 3. Open Keep Awake. It appears only in the menu bar at the top of the screen, with no Dock icon
 
 This build is temporarily signed and is not notarized by Apple. If macOS says it cannot be opened, right-click `KeepAwake.app` in Finder, choose Open, and confirm once more.
 
-SHA-256: `a5b1abe30200ff935c8a1e30cf5eb713b1151c434442c815e99b3f3cfe2ddc9f`
+SHA-256: `7125e37c258a14828a92bed6d5187c31d8685fee2be2cd05ad2a7ce25d42da49`
 
 ## Use
 
@@ -31,7 +31,7 @@ Click the menu bar icon and choose 30 minutes, 1 hour, 2 hours, 4 hours, a custo
 
 Until I stop still respects the battery floor, 20% by default. Launch at login is off by default. Even when it is on, Keep Awake only stays in the menu bar after login and does not start a session by itself.
 
-Settings can switch between 中文 and English. The menu bar, Session, Settings, About, and notifications all follow that choice.
+The first screen after opening the panel has 中文 and English at the top, to the right of the tabs. The menu bar, Session, Settings, About, and notifications all follow that choice.
 
 About can open this repository and the developer profiles for 我叫方方土.
 
@@ -52,7 +52,7 @@ To build the installer:
 make dmg
 ```
 
-The file is written to `dist/KeepAwake-1.1.0.dmg`.
+The file is written to `dist/KeepAwake-1.1.1.dmg`.
 
 ## Feedback
 

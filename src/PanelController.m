@@ -1105,18 +1105,52 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     return segment;
 }
 
+// Compact language chips so 中文 / English can sit on the same row as the tabs.
+- (KAPressable *)languageChip:(NSString *)title action:(SEL)action {
+    KAPressable *button = [self pressable:KAPressStyleSecondary title:title action:action];
+    NSTextField *label = [self label:title font:[NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium] color:NSColor.labelColor];
+    button.label = label;
+    button.accessibilityLabel = title;
+    [button addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+        [button.heightAnchor constraintEqualToConstant:22],
+        [button.widthAnchor constraintEqualToAnchor:label.widthAnchor constant:14],
+    ]];
+    return button;
+}
+
+- (NSView *)buildLanguage {
+    self.zhButton = [self languageChip:KAText(@"settings.zh") action:@selector(chooseChinese:)];
+    self.enButton = [self languageChip:KAText(@"settings.en") action:@selector(chooseEnglish:)];
+    NSStackView *languageButtons = [self horizontal:@[self.zhButton, self.enButton] spacing:4];
+    [languageButtons setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [languageButtons setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    return languageButtons;
+}
+
 - (NSView *)buildTabs {
     KASegmented *tabs = [[KASegmented alloc] initWithSegments:@[
         [self segment:KAText(@"tab.session") action:@selector(showSession:)],
         [self segment:KAText(@"tab.settings") action:@selector(showSettings:)],
         [self segment:KAText(@"tab.about") action:@selector(showAbout:)],
     ]];
-    [NSLayoutConstraint activateConstraints:@[
-        [tabs.widthAnchor constraintEqualToConstant:kContentWidth],
-        [tabs.heightAnchor constraintEqualToConstant:26],
-    ]];
+    [tabs.heightAnchor constraintEqualToConstant:26].active = YES;
+    [tabs setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [tabs setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     self.tabs = tabs;
     return tabs;
+}
+
+// Tabs take the leftover width; language stays visible on the first screen
+// without a lonely row of empty space on the left.
+- (NSView *)buildHeader {
+    NSView *tabs = [self buildTabs];
+    NSView *language = [self buildLanguage];
+    NSStackView *row = [self horizontal:@[tabs, language] spacing:8];
+    [row.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
+    return row;
 }
 
 - (NSView *)buildHero {
@@ -1206,12 +1240,6 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 }
 
 - (NSView *)buildSettings {
-    self.zhButton = [self secondary:KAText(@"settings.zh") action:@selector(chooseChinese:)];
-    self.enButton = [self secondary:KAText(@"settings.en") action:@selector(chooseEnglish:)];
-    NSStackView *languageButtons = [self horizontal:@[self.zhButton, self.enButton] spacing:6];
-    NSStackView *languageTop = [self horizontal:@[[self settingTitle:KAText(@"settings.language")], [self spacer], languageButtons] spacing:8];
-    NSView *languageSection = [self setting:@[languageTop]];
-
     self.floorSlider = [NSSlider new];
     self.floorSlider.cell = [KASliderCell new];
     self.floorSlider.minValue = 10;
@@ -1265,7 +1293,6 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     NSView *noteSection = [self setting:@[noteTop, noteDesc]];
 
     return [self vertical:@[
-        languageSection, [self rule],
         floorSection, [self rule],
         loginSection, [self rule],
         keySection, [self rule],
@@ -1324,7 +1351,7 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 }
 
 - (void)build {
-    NSView *tabs = [self buildTabs];
+    NSView *header = [self buildHeader];
 
     NSView *hero = [self buildHero];
     NSView *starters = [self buildStarters];
@@ -1337,9 +1364,9 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     NSView *footerRule = [self rule];
     NSView *quit = [self buildFooter];
 
-    self.column = [self vertical:@[tabs, sessionPane, self.settingsPane, self.aboutPane, footerRule, quit] spacing:0];
+    self.column = [self vertical:@[header, sessionPane, self.settingsPane, self.aboutPane, footerRule, quit] spacing:0];
     self.column.edgeInsets = NSEdgeInsetsMake(kInset, kInset, 6, kInset);
-    [self.column setCustomSpacing:14 afterView:tabs];
+    [self.column setCustomSpacing:14 afterView:header];
     [self.column setCustomSpacing:8 afterView:sessionPane];
     [self.column setCustomSpacing:2 afterView:self.settingsPane];
     [self.column setCustomSpacing:2 afterView:self.aboutPane];
