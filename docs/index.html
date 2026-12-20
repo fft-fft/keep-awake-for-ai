@@ -33,7 +33,11 @@
       }
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
     body {
       margin: 0;
       color: var(--ink);
@@ -43,35 +47,51 @@
         var(--bg);
       font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
       line-height: 1.6;
+      overflow-x: clip;
     }
     a { color: inherit; }
-    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    img { max-width: 100%; height: auto; }
+    figure { margin: 0; }
+    .wrap {
+      width: min(1080px, calc(100% - 40px));
+      margin: 0 auto;
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
     header {
       position: sticky; top: 0; z-index: 10;
       backdrop-filter: blur(16px);
       background: color-mix(in srgb, var(--bg) 82%, transparent);
       border-bottom: 1px solid var(--line);
+      padding-top: env(safe-area-inset-top);
     }
     .nav {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center;
       min-height: 64px; gap: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; font-weight: 650; min-height: 44px;
+    }
     .mark {
       width: 28px; height: 28px; border-radius: 50%;
       border: 2.5px solid var(--ink);
-      display: grid; place-items: center;
+      display: grid; place-items: center; flex: 0 0 auto;
     }
     .mark span {
       width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
     }
-    .nav-links { display: flex; gap: 18px; align-items: center; color: var(--muted); font-size: 14px; }
+    .nav-links {
+      display: flex; gap: 18px; align-items: center;
+      margin-left: auto; color: var(--muted); font-size: 14px;
+    }
     .nav-links a { text-decoration: none; }
     .nav-links a:hover { color: var(--ink); }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
       min-height: 44px; padding: 0 18px; border-radius: 999px;
       text-decoration: none; font-weight: 600; border: 1px solid transparent;
+      white-space: nowrap;
     }
     .btn-primary { background: var(--accent); color: var(--accent-ink); }
     .btn-ghost { border-color: var(--line); background: var(--card); }
@@ -94,6 +114,7 @@
       border-radius: 28px;
       padding: 22px;
       box-shadow: var(--shadow);
+      max-width: 100%;
     }
     .hero-shot img { display: block; width: min(320px, 100%); height: auto; }
     section { padding: 56px 0; scroll-margin-top: 80px; }
@@ -107,9 +128,11 @@
       border: 1px solid var(--line);
       border-radius: var(--radius);
       padding: 22px;
+      min-width: 0;
     }
     .card h3, .limit h3, .step h3 { margin: 0 0 8px; font-size: 18px; }
     .card p, .limit p, .step p { margin: 0; color: var(--muted); }
+    .step p a, .section-lead a, footer a { overflow-wrap: anywhere; }
     .shot { padding: 16px; text-align: center; }
     .shot img { width: 100%; height: auto; display: block; }
     .shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
@@ -124,26 +147,75 @@
       font-size: 13px;
     }
     .download-box {
-      display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; align-items: center;
+      display: grid; grid-template-columns: minmax(0, 1.2fr) auto; gap: 24px; align-items: center;
       padding: 28px; border-radius: 28px; background: var(--bg-2); border: 1px solid var(--line);
     }
+    .download-box > div { min-width: 0; }
     .download-box p { color: var(--muted); }
     code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .hash {
+      display: block;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      line-height: 1.5;
+    }
     .links { display: flex; flex-wrap: wrap; gap: 10px; }
     .links a {
-      text-decoration: none; padding: 10px 14px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; text-decoration: none; padding: 10px 14px; border-radius: 999px;
       border: 1px solid var(--line); background: var(--card);
     }
     footer {
-      padding: 28px 0 48px; color: var(--muted); font-size: 14px;
+      padding: 28px 0 calc(48px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px;
       border-top: 1px solid var(--line);
     }
     footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    footer a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      overflow-wrap: anywhere;
+    }
     @media (max-width: 860px) {
+      .wrap { width: min(1080px, calc(100% - 32px)); }
       .hero, .grid-3, .shots, .limits, .steps, .download-box { grid-template-columns: 1fr; }
-      .hero { padding-top: 40px; }
-      .hero-shot { justify-self: start; }
-      .nav-links a:not(.btn) { display: none; }
+      .hero { padding: 28px 0 24px; gap: 28px; }
+      .hero-shot { justify-self: stretch; width: 100%; padding: 16px; }
+      .hero-shot img { width: min(280px, 100%); margin: 0 auto; }
+      .nav {
+        flex-wrap: wrap;
+        min-height: 0;
+        padding: 10px 0 8px;
+        gap: 4px 12px;
+      }
+      .nav-links {
+        order: 3;
+        width: 100%;
+        margin-left: 0;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+      }
+      .nav-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 8px;
+      }
+      .nav-cta { margin-left: auto; }
+      h1 { font-size: clamp(32px, 9vw, 42px); }
+      h2 { font-size: 26px; }
+      .lead { font-size: 16px; margin-bottom: 22px; }
+      section { padding: 40px 0; scroll-margin-top: 124px; }
+      h2 { scroll-margin-top: 124px; }
+      .section-lead { margin-bottom: 20px; }
+      .download-box { padding: 20px; gap: 16px; }
+      .download-box .btn { width: 100%; }
+    }
+    @media (max-width: 420px) {
+      .wrap { width: calc(100% - 28px); }
+      .hero-actions { flex-direction: column; }
+      .hero-actions .btn { width: 100%; }
+      .card, .shot, .limit, .step { padding: 18px; }
     }
   </style>
 </head>
@@ -155,8 +227,8 @@
         <a href="#features">能做什么</a>
         <a href="#install">安装</a>
         <a href="#about">关于</a>
-        <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 Mac 版</a>
       </nav>
+      <a class="btn btn-primary nav-cta" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 Mac 版</a>
     </div>
   </header>
 
@@ -257,7 +329,7 @@
         <div class="download-box" style="margin-top: 20px;">
           <div>
             <h3 style="margin-top:0;">Keep Awake 1.0.0</h3>
-            <p>SHA-256<br><span class="mono">2a4228eced642d0a6f8d0457211c4358826b51793aca330befee60fd98b465cd</span></p>
+            <p>SHA-256<br><span class="mono hash">2a4228eced642d0a6f8d0457211c4358826b51793aca330befee60fd98b465cd</span></p>
           </div>
           <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载安装文件</a>
         </div>
