@@ -1,5 +1,6 @@
 #import "AppModel.h"
 #import "HotKey.h"
+#import "KACopy.h"
 #import "LoginItem.h"
 #import "Notifier.h"
 #import "PowerMonitor.h"
@@ -13,6 +14,8 @@ static NSString *const KAHotKeyCodeKey = @"hotkeyKeyCode";
 static NSString *const KAHotKeyModsKey = @"hotkeyModifiers";
 static NSString *const KAHotKeyDisplayKey = @"hotkeyDisplay";
 static NSString *const KAPendingFailureKey = @"pendingFailureMessage";
+static NSString *const KAPendingFailureKindKey = @"pendingFailureKind";
+static NSString *const KAPendingFailureFloorKey = @"pendingFailureFloor";
 
 typedef NS_ENUM(NSInteger, KAEndReason) {
     KAEndUser = 0,
@@ -39,6 +42,8 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
 @property (nonatomic, readwrite, copy) NSString *shortcutHint;
 @property (nonatomic, readwrite, copy) NSString *loginDetail;
 @property (nonatomic, copy) NSNumber *percent;
+@property (nonatomic, copy) NSString *failureKind;
+@property (nonatomic) NSInteger failureFloor;
 @property (nonatomic) NSUserDefaults *defaults;
 @property (nonatomic) KASleepAssertion *assertions;
 @property (nonatomic) KAPowerMonitor *powerMonitor;
@@ -67,8 +72,42 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     _hotKey.onPress = ^{
         [weakSelf hotKeyPressed];
     };
+    [KACopy loadPreference];
     [self loadSettings];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(languageDidChange:)
+                                                 name:KALanguageDidChangeNotification
+                                               object:nil];
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (NSString *)messageForFailureKind:(NSString *)kind floor:(NSInteger)floor {
+    if ([kind isEqualToString:@"battery"]) return [KASessionLogic batteryMessageForFloor:floor];
+    if ([kind isEqualToString:@"lid"]) return [KASessionLogic lidMessage];
+    if ([kind isEqualToString:@"sleep"]) return [KASessionLogic systemSleepMessage];
+    if ([kind isEqualToString:@"assertion"]) return [KASessionLogic assertionFailedMessage];
+    return nil;
+}
+
+- (void)languageDidChange:(NSNotification *)notification {
+    (void)notification;
+    if (self.failureKind.length > 0) {
+        self.failureMessage = [self messageForFailureKind:self.failureKind floor:self.failureFloor];
+    }
+    // shortcutHint stores a localization key so it can follow a language switch.
+    self.loginDetail = [KALoginItem syncWithPreference:self.launchAtLogin];
+    if (self.session && self.session.kind == KASessionKindClock) {
+        NSCalendar *calendar = [NSCalendar currentCalendar];
+        NSDateComponents *parts = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute fromDate:self.session.deadline];
+        KAClockTarget *target = [KASessionLogic clockTargetHour:parts.hour minute:parts.minute now:[NSDate date] calendar:calendar];
+        self.session.clockLabel = target.label;
+        self.session.clockShort = target.shortLabel;
+    }
+    [self publish];
 }
 
 - (void)loadSettings {
@@ -90,8 +129,16 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
 }
 
 - (void)start {
+    NSString *pendingKind = [self.defaults stringForKey:KAPendingFailureKindKey];
     NSString *pending = [self.defaults stringForKey:KAPendingFailureKey];
-    if (pending.length > 0) {
+    if (pendingKind.length > 0) {
+        NSInteger floor = [self.defaults integerForKey:KAPendingFailureFloorKey];
+        self.failureKind = pendingKind;
+        self.failureFloor = floor > 0 ? floor : self.floor;
+        self.failureMessage = [self messageForFailureKind:pendingKind floor:self.failureFloor] ?: pending;
+        [self clearPendingFailure];
+        self.presentPendingOnLaunch = YES;
+    } else if (pending.length > 0) {
         self.failureMessage = pending;
         [self clearPendingFailure];
         self.presentPendingOnLaunch = YES;
@@ -117,7 +164,7 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
 - (void)restoreHotKey {
     if (self.shortcutKeyCode < 0) return;
     BOOL ok = [self.hotKey registerKeyCode:(UInt32)self.shortcutKeyCode modifiers:(UInt32)self.shortcutModifiers];
-    if (!ok) self.shortcutHint = @"这个组合键没能注册，可能已被系统占用。";
+    if (!ok) self.shortcutHint = @"settings.shortcutFailed";
 }
 
 - (void)installKeyMonitor {
@@ -226,18 +273,22 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     self.onBattery = power.onBattery;
     self.percent = power.percent;
     if ([KASessionLogic shouldEndForBatteryOnBattery:power.onBattery percent:power.percent floor:self.floor]) {
+        self.failureKind = @"battery";
+        self.failureFloor = self.floor;
         self.failureMessage = [KASessionLogic batteryMessageForFloor:self.floor];
         [self.notifier postMessage:self.failureMessage enabled:self.notificationsEnabled];
         [self publish];
         return;
     }
     if (![self.assertions setSystemAsleepPrevented:YES]) {
+        self.failureKind = @"assertion";
         self.failureMessage = [KASessionLogic assertionFailedMessage];
         [self publish];
         return;
     }
     if (self.notificationsEnabled) [self.notifier prepare];
     self.failureMessage = nil;
+    self.failureKind = nil;
     self.session = session;
     [self scheduleTimersForSession:session];
     [self publish];
@@ -315,6 +366,8 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
 
 - (void)clearPendingFailure {
     [self.defaults removeObjectForKey:KAPendingFailureKey];
+    [self.defaults removeObjectForKey:KAPendingFailureKindKey];
+    [self.defaults removeObjectForKey:KAPendingFailureFloorKey];
 }
 
 - (void)endWithReason:(KAEndReason)reason deferPresentation:(BOOL)defer {
@@ -330,26 +383,32 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     switch (reason) {
         case KAEndUser:
             self.failureMessage = nil;
+            self.failureKind = nil;
             break;
         case KAEndTime:
             self.failureMessage = nil;
+            self.failureKind = nil;
             message = [KASessionLogic timeMessage];
             notify = YES;
             close = YES;
             break;
         case KAEndBattery:
+            self.failureKind = @"battery";
+            self.failureFloor = self.floor;
             message = [KASessionLogic batteryMessageForFloor:self.floor];
             self.failureMessage = message;
             notify = YES;
             open = YES;
             break;
         case KAEndLid:
+            self.failureKind = @"lid";
             message = [KASessionLogic lidMessage];
             self.failureMessage = message;
             notify = YES;
             open = YES;
             break;
         case KAEndSystemSleep:
+            self.failureKind = @"sleep";
             message = [KASessionLogic systemSleepMessage];
             self.failureMessage = message;
             notify = YES;
@@ -359,6 +418,8 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     BOOL persist = reason == KAEndLid || reason == KAEndSystemSleep || (defer && reason == KAEndBattery);
     if (persist && message.length > 0) {
         [self.defaults setObject:message forKey:KAPendingFailureKey];
+        [self.defaults setObject:self.failureKind forKey:KAPendingFailureKindKey];
+        [self.defaults setInteger:self.failureFloor forKey:KAPendingFailureFloorKey];
         [self.defaults synchronize];
     }
     if (notify && message.length > 0) {
@@ -457,7 +518,7 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
 
 - (void)takeShortcutEvent:(NSEvent *)event {
     if (![KAHotKey eventHasCommandOptionOrControl:event]) {
-        self.shortcutHint = @"请配合 ⌘、⌥ 或 ⌃，避免占用普通按键。";
+        self.shortcutHint = @"settings.shortcutNeedMod";
         [self publish];
         return;
     }
@@ -470,7 +531,7 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     [self.defaults setInteger:(NSInteger)self.shortcutModifiers forKey:KAHotKeyModsKey];
     [self.defaults setObject:self.shortcutDisplay forKey:KAHotKeyDisplayKey];
     BOOL ok = [self.hotKey registerKeyCode:(UInt32)self.shortcutKeyCode modifiers:(UInt32)self.shortcutModifiers];
-    if (!ok) self.shortcutHint = @"这个组合键没能注册，可能已被系统占用。";
+    if (!ok) self.shortcutHint = @"settings.shortcutFailed";
     [self publish];
 }
 

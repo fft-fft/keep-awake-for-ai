@@ -49,6 +49,9 @@
       line-height: 1.6;
       overflow-x: clip;
     }
+    html[lang="en"] body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
     a { color: inherit; }
     img { max-width: 100%; height: auto; }
     figure { margin: 0; }
@@ -87,6 +90,20 @@
     }
     .nav-links a { text-decoration: none; }
     .nav-links a:hover { color: var(--ink); }
+    .lang {
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 3px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--card);
+    }
+    .lang button {
+      appearance: none; border: 0; background: transparent;
+      min-height: 36px; min-width: 44px; padding: 0 10px;
+      border-radius: 999px; color: var(--muted);
+      font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+    }
+    .lang button[aria-pressed="true"] {
+      background: var(--accent); color: var(--accent-ink);
+    }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
       min-height: 44px; padding: 0 18px; border-radius: 999px;
@@ -202,6 +219,8 @@
         padding: 0 8px;
       }
       .nav-cta { margin-left: auto; }
+      .lang { margin-left: 8px; }
+      .lang button { min-height: 44px; }
       h1 { font-size: clamp(32px, 9vw, 42px); }
       h2 { font-size: 26px; }
       .lead { font-size: 16px; margin-bottom: 22px; }
@@ -224,47 +243,51 @@
     <div class="wrap nav">
       <a class="brand" href="#top"><span class="mark" aria-hidden="true"><span></span></span>Keep Awake</a>
       <nav class="nav-links">
-        <a href="#features">能做什么</a>
-        <a href="#install">安装</a>
-        <a href="#about">关于</a>
+        <a href="#features" data-i18n="nav.features">能做什么</a>
+        <a href="#install" data-i18n="nav.install">安装</a>
+        <a href="#about" data-i18n="nav.about">关于</a>
       </nav>
-      <a class="btn btn-primary nav-cta" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 Mac 版</a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="zh-Hans" aria-pressed="true">中文</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn-primary nav-cta" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg" data-i18n="nav.download">下载 Mac 版</a>
     </div>
   </header>
 
   <main id="top">
     <div class="wrap hero">
       <div>
-        <div class="kicker">macOS 菜单栏应用</div>
-        <h1>人离开了，<br>Mac 继续干活。</h1>
-        <p class="lead">Keep Awake 让盖子开着的 Mac 不因空闲进入睡眠。屏幕仍可按系统设置变暗、睡眠、锁屏。时间到了、手动结束、退出或崩溃后，防休眠随之解除。</p>
+        <div class="kicker" data-i18n="hero.kicker">macOS 菜单栏应用</div>
+        <h1 data-i18n-html="hero.title">人离开了，<br>Mac 继续干活。</h1>
+        <p class="lead" data-i18n="hero.lead">Keep Awake 让盖子开着的 Mac 不因空闲进入睡眠。屏幕仍可按系统设置变暗、睡眠、锁屏。时间到了、手动结束、退出或崩溃后，防休眠随之解除。</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载 1.0.0 安装文件</a>
-          <a class="btn btn-ghost" href="https://github.com/fft-fft/keep-awake-for-ai">查看源码</a>
+          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg" data-i18n="hero.download">下载 1.1.0 安装文件</a>
+          <a class="btn btn-ghost" href="https://github.com/fft-fft/keep-awake-for-ai" data-i18n="hero.source">查看源码</a>
         </div>
-        <p class="hero-note">需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。</p>
+        <p class="hero-note" data-i18n="hero.note">需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。设置里可以切换中文和 English。</p>
       </div>
       <figure class="hero-shot">
-        <img src="images/panel-session.png" alt="Keep Awake 会话面板，可选择 30 分钟到 4 小时的保持清醒时长">
+            <img src="images/panel-session.png" alt="Keep Awake 会话面板，可选择 30 分钟到 4 小时的保持清醒时长" data-i18n-alt="hero.alt" data-shot="panel-session">
       </figure>
     </div>
 
     <section id="features">
       <div class="wrap">
-        <h2>为长时间本机任务准备</h2>
-        <p class="section-lead">本地 AI 代理、编译、下载这类工作，最怕人走开之后机器自己睡着。Keep Awake 把这件事收成菜单栏里的一段有时限会话。</p>
+        <h2 data-i18n="features.title">为长时间本机任务准备</h2>
+        <p class="section-lead" data-i18n="features.lead">本地 AI 代理、编译、下载这类工作，最怕人走开之后机器自己睡着。Keep Awake 把这件事收成菜单栏里的一段有时限会话。</p>
         <div class="grid-3">
           <article class="card">
-            <h3>菜单栏里开始</h3>
-            <p>点顶部图标，选 30 分钟、1 小时、2 小时、4 小时，或自定义时长、直到某个钟点。</p>
+            <h3 data-i18n="features.1.title">菜单栏里开始</h3>
+            <p data-i18n="features.1.body">点顶部图标，选 30 分钟、1 小时、2 小时、4 小时，或自定义时长、直到某个钟点。</p>
           </article>
           <article class="card">
-            <h3>屏幕可以休息</h3>
-            <p>默认只阻止系统因空闲睡眠。需要屏幕一直亮着时，再打开「屏幕保持常亮」。</p>
+            <h3 data-i18n="features.2.title">屏幕可以休息</h3>
+            <p data-i18n="features.2.body">默认只阻止系统因空闲睡眠。需要屏幕一直亮着时，再打开「屏幕保持常亮」。</p>
           </article>
           <article class="card">
-            <h3>到点就恢复</h3>
-            <p>时间到、手动结束、退出或崩溃后，防休眠断言释放。重新打开应用时，从正常休眠开始。</p>
+            <h3 data-i18n="features.3.title">到点就恢复</h3>
+            <p data-i18n="features.3.body">时间到、手动结束、退出或崩溃后，防休眠断言释放。重新打开应用时，从正常休眠开始。</p>
           </article>
         </div>
       </div>
@@ -272,20 +295,20 @@
 
     <section>
       <div class="wrap">
-        <h2>三个面板，一件事</h2>
-        <p class="section-lead">会话、设置、关于都在同一个菜单栏面板里。</p>
+        <h2 data-i18n="shots.title">三个面板，一件事</h2>
+        <p class="section-lead" data-i18n="shots.lead">会话、设置、关于都在同一个菜单栏面板里。</p>
         <div class="shots">
           <figure class="shot">
-            <img src="images/panel-session.png" alt="会话面板">
-            <figcaption>会话：选择时长并开始保持清醒</figcaption>
+            <img src="images/panel-session.png" alt="会话面板" data-i18n-alt="shots.1.alt" data-shot="panel-session">
+            <figcaption data-i18n="shots.1.caption">会话：选择时长并开始保持清醒</figcaption>
           </figure>
           <figure class="shot">
-            <img src="images/panel-settings.png" alt="设置面板">
-            <figcaption>设置：电量下限、登录启动、快捷键和通知</figcaption>
+            <img src="images/panel-settings.png" alt="设置面板" data-i18n-alt="shots.2.alt" data-shot="panel-settings">
+            <figcaption data-i18n="shots.2.caption">设置：语言、电量下限、登录启动、快捷键和通知</figcaption>
           </figure>
           <figure class="shot">
-            <img src="images/panel-about.png" alt="关于面板">
-            <figcaption>关于：打开仓库，或找到开发者反馈问题</figcaption>
+            <img src="images/panel-about.png" alt="关于面板" data-i18n-alt="shots.3.alt" data-shot="panel-about">
+            <figcaption data-i18n="shots.3.caption">关于：打开仓库，或找到开发者反馈问题</figcaption>
           </figure>
         </div>
       </div>
@@ -293,16 +316,16 @@
 
     <section>
       <div class="wrap">
-        <h2>这一版明确不做的事</h2>
-        <p class="section-lead">能力边界写清楚，避免把菜单栏工具当成合盖方案。</p>
+        <h2 data-i18n="limits.title">这一版明确不做的事</h2>
+        <p class="section-lead" data-i18n="limits.lead">能力边界写清楚，避免把菜单栏工具当成合盖方案。</p>
         <div class="limits">
           <article class="limit">
-            <h3>合盖并且不插电</h3>
-            <p>合上盖子后，系统仍可能进入睡眠。Keep Awake 不承诺在这种情况下继续保持清醒。如果机器因此睡着，唤醒后不会再显示「保持清醒」。</p>
+            <h3 data-i18n="limits.1.title">合盖并且不插电</h3>
+            <p data-i18n="limits.1.body">合上盖子后，系统仍可能进入睡眠。Keep Awake 不承诺在这种情况下继续保持清醒。如果机器因此睡着，唤醒后不会再显示「保持清醒」。</p>
           </article>
           <article class="limit">
-            <h3>不是永久开关</h3>
-            <p>每次都是一段有上限的会话。「直到我关掉」也仍遵守电量下限，默认 20%。登录启动即使打开，也不会自己开始会话。</p>
+            <h3 data-i18n="limits.2.title">不是永久开关</h3>
+            <p data-i18n="limits.2.body">每次都是一段有上限的会话。「直到我关掉」也仍遵守电量下限，默认 20%。登录启动即使打开，也不会自己开始会话。</p>
           </article>
         </div>
       </div>
@@ -310,41 +333,41 @@
 
     <section id="install">
       <div class="wrap">
-        <h2>安装</h2>
-        <p class="section-lead">下载 DMG，把应用拖进「应用程序」，然后从菜单栏开始用。</p>
+        <h2 data-i18n="install.title">安装</h2>
+        <p class="section-lead" data-i18n="install.lead">下载 DMG，把应用拖进「应用程序」，然后从菜单栏开始用。</p>
         <div class="steps">
           <article class="step">
-            <h3>下载</h3>
-            <p>获取 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">KeepAwake-1.0.0.dmg</a>，也可以打开 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases">全部版本</a>。</p>
+            <h3 data-i18n="install.1.title">下载</h3>
+            <p data-i18n-html="install.1.body">获取 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg">KeepAwake-1.1.0.dmg</a>，也可以打开 <a href="https://github.com/fft-fft/keep-awake-for-ai/releases">全部版本</a>。</p>
           </article>
           <article class="step">
-            <h3>拖进应用程序</h3>
-            <p>打开安装文件，把 KeepAwake.app 拖到 Applications。应用只出现在菜单栏，没有 Dock 图标。</p>
+            <h3 data-i18n="install.2.title">拖进应用程序</h3>
+            <p data-i18n="install.2.body">打开安装文件，把 KeepAwake.app 拖到 Applications。应用只出现在菜单栏，没有 Dock 图标。</p>
           </article>
           <article class="step">
-            <h3>若系统拦截</h3>
-            <p>这一版是临时签名，没有经过 Apple 公证。若提示无法打开，请在访达里右键应用，选择「打开」，再确认一次。</p>
+            <h3 data-i18n="install.3.title">若系统拦截</h3>
+            <p data-i18n="install.3.body">这一版是临时签名，没有经过 Apple 公证。若提示无法打开，请在访达里右键应用，选择「打开」，再确认一次。</p>
           </article>
         </div>
         <div class="download-box" style="margin-top: 20px;">
           <div>
-            <h3 style="margin-top:0;">Keep Awake 1.0.0</h3>
-            <p>SHA-256<br><span class="mono hash">2a4228eced642d0a6f8d0457211c4358826b51793aca330befee60fd98b465cd</span></p>
+            <h3 style="margin-top:0;">Keep Awake 1.1.0</h3>
+            <p>SHA-256<br><span class="mono hash">a5b1abe30200ff935c8a1e30cf5eb713b1151c434442c815e99b3f3cfe2ddc9f</span></p>
           </div>
-          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg">下载安装文件</a>
+          <a class="btn btn-primary" href="https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg" data-i18n="install.download">下载安装文件</a>
         </div>
       </div>
     </section>
 
     <section id="about">
       <div class="wrap">
-        <h2>关于与反馈</h2>
-        <p class="section-lead">开发者全平台账号：我叫方方土。问题可以提到 GitHub，也可以在这些主页找到我。</p>
+        <h2 data-i18n="about.title">关于与反馈</h2>
+        <p class="section-lead" data-i18n="about.lead">开发者全平台账号：我叫方方土。问题可以提到 GitHub，也可以在这些主页找到我。</p>
         <div class="links">
           <a href="https://github.com/fft-fft/keep-awake-for-ai">GitHub</a>
           <a href="https://x.com/iamfft">X</a>
-          <a href="https://www.douyin.com/user/MS4wLjABAAAAId0pvgraUL2MkjsNdGXAzYONcGzvJ6MpXg0lkh5bubf3KAMJL7e52Cpavz5F6gox">抖音</a>
-          <a href="https://www.xiaohongshu.com/user/profile/6ae72f94000000000c02f002">小红书</a>
+          <a href="https://www.douyin.com/user/MS4wLjABAAAAId0pvgraUL2MkjsNdGXAzYONcGzvJ6MpXg0lkh5bubf3KAMJL7e52Cpavz5F6gox" data-i18n="about.douyin">抖音</a>
+          <a href="https://www.xiaohongshu.com/user/profile/6ae72f94000000000c02f002" data-i18n="about.xhs">小红书</a>
         </div>
       </div>
     </section>
@@ -356,5 +379,156 @@
       <div><a href="https://github.com/fft-fft/keep-awake-for-ai">github.com/fft-fft/keep-awake-for-ai</a></div>
     </div>
   </footer>
+  <script>
+    const I18N = {
+      "zh-Hans": {
+        title: "Keep Awake — 让 Mac 在你离开时继续干活",
+        description: "Keep Awake 是一款 macOS 菜单栏应用。盖子开着时，开始一段有上限的保持清醒，屏幕仍可睡眠，系统不因空闲进入睡眠。",
+        "nav.features": "能做什么",
+        "nav.install": "安装",
+        "nav.about": "关于",
+        "nav.download": "下载 Mac 版",
+        "hero.kicker": "macOS 菜单栏应用",
+        "hero.title": "人离开了，<br>Mac 继续干活。",
+        "hero.lead": "Keep Awake 让盖子开着的 Mac 不因空闲进入睡眠。屏幕仍可按系统设置变暗、睡眠、锁屏。时间到了、手动结束、退出或崩溃后，防休眠随之解除。",
+        "hero.download": "下载 1.1.0 安装文件",
+        "hero.source": "查看源码",
+        "hero.note": "需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。设置里可以切换中文和 English。",
+        "hero.alt": "Keep Awake 会话面板，可选择 30 分钟到 4 小时的保持清醒时长",
+        "features.title": "为长时间本机任务准备",
+        "features.lead": "本地 AI 代理、编译、下载这类工作，最怕人走开之后机器自己睡着。Keep Awake 把这件事收成菜单栏里的一段有时限会话。",
+        "features.1.title": "菜单栏里开始",
+        "features.1.body": "点顶部图标，选 30 分钟、1 小时、2 小时、4 小时，或自定义时长、直到某个钟点。",
+        "features.2.title": "屏幕可以休息",
+        "features.2.body": "默认只阻止系统因空闲睡眠。需要屏幕一直亮着时，再打开「屏幕保持常亮」。",
+        "features.3.title": "到点就恢复",
+        "features.3.body": "时间到、手动结束、退出或崩溃后，防休眠断言释放。重新打开应用时，从正常休眠开始。",
+        "shots.title": "三个面板，一件事",
+        "shots.lead": "会话、设置、关于都在同一个菜单栏面板里。",
+        "shots.1.alt": "会话面板",
+        "shots.1.caption": "会话：选择时长并开始保持清醒",
+        "shots.2.alt": "设置面板",
+        "shots.2.caption": "设置：语言、电量下限、登录启动、快捷键和通知",
+        "shots.3.alt": "关于面板",
+        "shots.3.caption": "关于：打开仓库，或找到开发者反馈问题",
+        "limits.title": "这一版明确不做的事",
+        "limits.lead": "能力边界写清楚，避免把菜单栏工具当成合盖方案。",
+        "limits.1.title": "合盖并且不插电",
+        "limits.1.body": "合上盖子后，系统仍可能进入睡眠。Keep Awake 不承诺在这种情况下继续保持清醒。如果机器因此睡着，唤醒后不会再显示「保持清醒」。",
+        "limits.2.title": "不是永久开关",
+        "limits.2.body": "每次都是一段有上限的会话。「直到我关掉」也仍遵守电量下限，默认 20%。登录启动即使打开，也不会自己开始会话。",
+        "install.title": "安装",
+        "install.lead": "下载 DMG，把应用拖进「应用程序」，然后从菜单栏开始用。",
+        "install.1.title": "下载",
+        "install.1.body": "获取 <a href=\"https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg\">KeepAwake-1.1.0.dmg</a>，也可以打开 <a href=\"https://github.com/fft-fft/keep-awake-for-ai/releases\">全部版本</a>。",
+        "install.2.title": "拖进应用程序",
+        "install.2.body": "打开安装文件，把 KeepAwake.app 拖到 Applications。应用只出现在菜单栏，没有 Dock 图标。",
+        "install.3.title": "若系统拦截",
+        "install.3.body": "这一版是临时签名，没有经过 Apple 公证。若提示无法打开，请在访达里右键应用，选择「打开」，再确认一次。",
+        "install.download": "下载安装文件",
+        "about.title": "关于与反馈",
+        "about.lead": "开发者全平台账号：我叫方方土。问题可以提到 GitHub，也可以在这些主页找到我。",
+        "about.douyin": "抖音",
+        "about.xhs": "小红书"
+      },
+      en: {
+        title: "Keep Awake — Keep your Mac working after you leave",
+        description: "Keep Awake is a macOS menu bar app. With the lid open, start a time-limited keep-awake session. The display can still sleep, and the Mac does not sleep just because it is idle.",
+        "nav.features": "What it does",
+        "nav.install": "Install",
+        "nav.about": "About",
+        "nav.download": "Download for Mac",
+        "hero.kicker": "macOS menu bar app",
+        "hero.title": "You leave.<br>The Mac keeps working.",
+        "hero.lead": "Keep Awake stops a lid-open Mac from sleeping just because it is idle. The display can still dim, sleep, and lock with your system settings. When time is up, you stop the session, you quit, or the app crashes, sleep prevention is released.",
+        "hero.download": "Download 1.1.0 installer",
+        "hero.source": "View source",
+        "hero.note": "Needs macOS 14 or later. The installer supports Apple Silicon and Intel. Settings can switch between 中文 and English.",
+        "hero.alt": "Keep Awake session panel, with keep-awake durations from 30 minutes to 4 hours",
+        "features.title": "Built for long local jobs",
+        "features.lead": "Local AI agents, compiles, and downloads fail when the Mac falls asleep after you walk away. Keep Awake turns that into a time-limited session in the menu bar.",
+        "features.1.title": "Start from the menu bar",
+        "features.1.body": "Click the top icon and choose 30 minutes, 1 hour, 2 hours, 4 hours, a custom duration, or until a clock time.",
+        "features.2.title": "The display can rest",
+        "features.2.body": "By default it only stops idle system sleep. Turn on Keep display on when the screen needs to stay lit.",
+        "features.3.title": "Sleep returns on time",
+        "features.3.body": "When time is up, you stop the session, you quit, or the app crashes, the assertion is released. Opening the app again starts from normal sleep.",
+        "shots.title": "Three panels, one job",
+        "shots.lead": "Session, Settings, and About all live in the same menu bar panel.",
+        "shots.1.alt": "Session panel",
+        "shots.1.caption": "Session: choose a duration and start keeping awake",
+        "shots.2.alt": "Settings panel",
+        "shots.2.caption": "Settings: language, battery floor, launch at login, shortcut, and notifications",
+        "shots.3.alt": "About panel",
+        "shots.3.caption": "About: open the repository, or find the developer to send feedback",
+        "limits.title": "What this version does not do",
+        "limits.lead": "The limits are written down so a menu bar tool is not treated as a closed-lid setup.",
+        "limits.1.title": "Lid closed and unplugged",
+        "limits.1.body": "After the lid closes, the system may still sleep. Keep Awake does not promise to keep the Mac awake in that case. If it sleeps, it will not still show Keep Awake after wake.",
+        "limits.2.title": "Not a permanent switch",
+        "limits.2.body": "Every run is a session with a limit. Until I stop still respects the battery floor, 20% by default. Launch at login, even when on, does not start a session by itself.",
+        "install.title": "Install",
+        "install.lead": "Download the DMG, drag the app into Applications, then start from the menu bar.",
+        "install.1.title": "Download",
+        "install.1.body": "Get <a href=\"https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg\">KeepAwake-1.1.0.dmg</a>, or open <a href=\"https://github.com/fft-fft/keep-awake-for-ai/releases\">all releases</a>.",
+        "install.2.title": "Drag into Applications",
+        "install.2.body": "Open the installer and drag KeepAwake.app to Applications. The app appears only in the menu bar, with no Dock icon.",
+        "install.3.title": "If macOS blocks it",
+        "install.3.body": "This build is temporarily signed and is not notarized by Apple. If it cannot be opened, right-click the app in Finder, choose Open, and confirm once more.",
+        "install.download": "Download installer",
+        "about.title": "About and feedback",
+        "about.lead": "The developer uses the same name on every platform: 我叫方方土. You can file issues on GitHub, or find me on these profiles.",
+        "about.douyin": "Douyin",
+        "about.xhs": "Xiaohongshu"
+      }
+    };
+
+    const LANG_KEY = "keep-awake-lang";
+
+    function detectLang() {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved === "en" || saved === "zh-Hans") return saved;
+      const nav = (navigator.language || "").toLowerCase();
+      return nav.startsWith("zh") ? "zh-Hans" : "en";
+    }
+
+    function applyLang(lang) {
+      const table = I18N[lang] || I18N["zh-Hans"];
+      document.documentElement.lang = lang;
+      document.title = table.title;
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute("content", table.description);
+      document.querySelectorAll("[data-i18n]").forEach((node) => {
+        const value = table[node.getAttribute("data-i18n")];
+        if (value) node.textContent = value;
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach((node) => {
+        const value = table[node.getAttribute("data-i18n-html")];
+        if (value) node.innerHTML = value;
+      });
+      document.querySelectorAll("[data-i18n-alt]").forEach((node) => {
+        const value = table[node.getAttribute("data-i18n-alt")];
+        if (value) node.setAttribute("alt", value);
+      });
+      document.querySelectorAll("[data-shot]").forEach((node) => {
+        const shot = node.getAttribute("data-shot");
+        node.src = lang === "en" ? "images/" + shot + "-en.png" : "images/" + shot + ".png";
+      });
+      document.querySelectorAll(".lang button").forEach((button) => {
+        button.setAttribute("aria-pressed", button.getAttribute("data-lang") === lang ? "true" : "false");
+      });
+    }
+
+    function setLang(lang) {
+      localStorage.setItem(LANG_KEY, lang);
+      applyLang(lang);
+    }
+
+    document.querySelectorAll(".lang button").forEach((button) => {
+      button.addEventListener("click", () => setLang(button.getAttribute("data-lang")));
+    });
+
+    applyLang(detectLang());
+  </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import "AppModel.h"
+#import "KACopy.h"
 #import "PanelController.h"
 #import "PowerMonitor.h"
 #import "SleepAssertion.h"
@@ -15,7 +16,8 @@ static KAAppDelegate *gDelegate = nil;
 
 @implementation KAAppDelegate
 
-- (int)runLayoutCheck {
+- (int)runLayoutCheckForLanguage:(KALanguage)language {
+    [KACopy setLanguage:language persist:NO];
     KAAppModel *model = [KAAppModel new];
     KAPanelController *panel = [[KAPanelController alloc] initWithModel:model];
     NSRect frame = NSMakeRect(-10000, -10000, 320, 700);
@@ -28,8 +30,14 @@ static KAAppDelegate *gDelegate = nil;
     [window layoutIfNeeded];
     [panel render];
     NSSize size = panel.preferredContentSize;
-    fprintf(stderr, "layout %.0f x %.0f\n", size.width, size.height);
+    fprintf(stderr, "layout %s %.0f x %.0f\n", language == KALanguageEnglish ? "en" : "zh-Hans", size.width, size.height);
     return (size.width < 320 || size.height < 220) ? 1 : 0;
+}
+
+- (int)runLayoutCheck {
+    int zh = [self runLayoutCheckForLanguage:KALanguageZhHans];
+    int en = [self runLayoutCheckForLanguage:KALanguageEnglish];
+    return (zh || en) ? 1 : 0;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -70,6 +78,7 @@ int main(int argc, const char *argv[]) {
             if (strcmp(argv[index], "--layout-check") == 0) gLayoutCheck = YES;
         }
         if (selfCheck) return KASelfCheck();
+        [KACopy loadPreference];
         NSApplication *app = [NSApplication sharedApplication];
         gDelegate = [KAAppDelegate new];
         app.delegate = gDelegate;

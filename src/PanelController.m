@@ -1,5 +1,6 @@
 #import "PanelController.h"
 #import "AppModel.h"
+#import "KACopy.h"
 #import <QuartzCore/QuartzCore.h>
 
 // Geometry. Everything sits on one grid so badges, titles and rules line up
@@ -773,6 +774,8 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 @property (nonatomic) KAToggle *loginSwitch;
 @property (nonatomic) NSTextField *loginDesc;
 @property (nonatomic) KAToggle *noteSwitch;
+@property (nonatomic) KAPressable *zhButton;
+@property (nonatomic) KAPressable *enButton;
 @property (nonatomic) KASurface *keycapBox;
 @property (nonatomic) NSTextField *keycap;
 @property (nonatomic) KAPressable *recordButton;
@@ -808,6 +811,38 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
                                              selector:@selector(systemColorsChanged:)
                                                  name:NSSystemColorsDidChangeNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(languageDidChange:)
+                                                 name:KALanguageDidChangeNotification
+                                               object:nil];
+}
+
+- (void)languageDidChange:(NSNotification *)notification {
+    (void)notification;
+    [self rebuild];
+}
+
+- (void)rebuild {
+    if (!self.isViewLoaded) return;
+    NSInteger hours = self.hoursField.integerValue;
+    NSInteger minutes = self.minutesField.integerValue;
+    NSInteger clockHour = self.clockHourField.integerValue;
+    NSInteger clockMinute = self.clockMinuteField.integerValue;
+    BOOL showsCustom = self.showsCustom;
+    BOOL showsClock = self.showsClock;
+    KAPane pane = self.pane;
+    [self.column removeFromSuperview];
+    self.column = nil;
+    [self.pressables removeAllObjects];
+    [self build];
+    self.hoursField.integerValue = hours;
+    self.minutesField.integerValue = minutes;
+    self.clockHourField.integerValue = clockHour;
+    self.clockMinuteField.integerValue = clockMinute;
+    self.showsCustom = showsCustom;
+    self.showsClock = showsClock;
+    self.pane = pane;
+    [self render];
 }
 
 - (void)systemColorsChanged:(NSNotification *)notification {
@@ -1072,9 +1107,9 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
 - (NSView *)buildTabs {
     KASegmented *tabs = [[KASegmented alloc] initWithSegments:@[
-        [self segment:@"会话" action:@selector(showSession:)],
-        [self segment:@"设置" action:@selector(showSettings:)],
-        [self segment:@"关于" action:@selector(showAbout:)],
+        [self segment:KAText(@"tab.session") action:@selector(showSession:)],
+        [self segment:KAText(@"tab.settings") action:@selector(showSettings:)],
+        [self segment:KAText(@"tab.about") action:@selector(showAbout:)],
     ]];
     [NSLayoutConstraint activateConstraints:@[
         [tabs.widthAnchor constraintEqualToConstant:kContentWidth],
@@ -1086,8 +1121,8 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
 - (NSView *)buildHero {
     self.heroBadge = [[KABadge alloc] initWithSymbol:@"moon.zzz.fill" diameter:kHeroBadge pointSize:14];
-    self.kicker = [self label:@"正常休眠" font:[NSFont systemFontOfSize:15 weight:NSFontWeightSemibold] color:NSColor.labelColor];
-    self.detail = [self note:@"屏幕和系统都按系统设置 · 接通电源" size:12 width:kTextWidth];
+    self.kicker = [self label:KAText(@"status.idle") font:[NSFont systemFontOfSize:15 weight:NSFontWeightSemibold] color:NSColor.labelColor];
+    self.detail = [self note:KAText(@"status.idle") size:12 width:kTextWidth];
     NSStackView *text = [self vertical:@[self.kicker, self.detail] spacing:2];
     // Centre the larger header badge on the same axis as the row badges so the
     // title column is shared.
@@ -1104,23 +1139,23 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
 - (NSView *)buildStarters {
     NSStackView *presets = [self horizontal:@[
-        [self presetTile:@"30 分钟" minutes:30],
-        [self presetTile:@"1 小时" minutes:60],
-        [self presetTile:@"2 小时" minutes:120],
-        [self presetTile:@"4 小时" minutes:240],
+        [self presetTile:KAText(@"preset.30") minutes:30],
+        [self presetTile:KAText(@"preset.1h") minutes:60],
+        [self presetTile:KAText(@"preset.2h") minutes:120],
+        [self presetTile:KAText(@"preset.4h") minutes:240],
     ] spacing:8];
     presets.distribution = NSStackViewDistributionFillEqually;
     [presets.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
 
     self.hoursField = [self numberField:0 max:23 digits:1];
     self.minutesField = [self numberField:45 max:59 digits:1];
-    self.customHelp = [self note:@"最短 1 分钟。" size:11 width:kTextWidth];
-    self.customStart = [self primary:@"开始" action:@selector(startCustom:) height:28];
-    [self.customStart.widthAnchor constraintEqualToConstant:58].active = YES;
-    NSTextField *hoursUnit = [self unit:@"小时"];
+    self.customHelp = [self note:KAText(@"help.custom.min") size:11 width:kTextWidth];
+    self.customStart = [self primary:KAText(@"session.start") action:@selector(startCustom:) height:28];
+    [self.customStart.widthAnchor constraintGreaterThanOrEqualToConstant:58].active = YES;
+    NSTextField *hoursUnit = [self unit:KAText(@"unit.hours")];
     NSStackView *customFields = [self horizontal:@[
         [self well:self.hoursField], hoursUnit,
-        [self well:self.minutesField], [self unit:@"分钟"],
+        [self well:self.minutesField], [self unit:KAText(@"unit.minutes")],
         [self spacer], self.customStart,
     ] spacing:5];
     [customFields setCustomSpacing:10 afterView:hoursUnit];
@@ -1129,8 +1164,8 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     self.clockHourField = [self numberField:7 max:23 digits:2];
     self.clockMinuteField = [self numberField:30 max:59 digits:2];
     self.clockHelp = [self note:@"" size:11 width:kTextWidth];
-    self.clockStart = [self primary:@"开始" action:@selector(startClock:) height:28];
-    [self.clockStart.widthAnchor constraintEqualToConstant:58].active = YES;
+    self.clockStart = [self primary:KAText(@"session.start") action:@selector(startClock:) height:28];
+    [self.clockStart.widthAnchor constraintGreaterThanOrEqualToConstant:58].active = YES;
     NSTextField *colon = [self label:@":" font:[NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightSemibold] color:NSColor.secondaryLabelColor];
     NSStackView *clockFields = [self horizontal:@[
         [self well:self.clockHourField], colon, [self well:self.clockMinuteField],
@@ -1140,15 +1175,15 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
     self.customBadge = [[KABadge alloc] initWithSymbol:@"timer" diameter:kBadge pointSize:12];
     self.customChevron = [self chevron];
-    self.customRow = [self row:@"自定义时长" badge:self.customBadge subtitle:nil trailing:self.customChevron action:@selector(toggleCustom:)];
+    self.customRow = [self row:KAText(@"session.custom") badge:self.customBadge subtitle:nil trailing:self.customChevron action:@selector(toggleCustom:)];
 
     self.clockBadge = [[KABadge alloc] initWithSymbol:@"clock" diameter:kBadge pointSize:12];
     self.clockChevron = [self chevron];
-    self.clockRow = [self row:@"直到某个钟点" badge:self.clockBadge subtitle:nil trailing:self.clockChevron action:@selector(toggleClock:)];
+    self.clockRow = [self row:KAText(@"session.clock") badge:self.clockBadge subtitle:nil trailing:self.clockChevron action:@selector(toggleClock:)];
 
-    self.foreverHint = [self note:@"直到我关掉时，电量到 20% 仍会结束。" size:11 width:kTextWidth];
+    self.foreverHint = [self note:[KACopy format:@"session.foreverHint", 20L] size:11 width:kTextWidth];
     KABadge *foreverBadge = [[KABadge alloc] initWithSymbol:@"infinity" diameter:kBadge pointSize:12];
-    KAPressable *foreverRow = [self row:@"直到我关掉" badge:foreverBadge subtitle:self.foreverHint trailing:nil action:@selector(startForever:)];
+    KAPressable *foreverRow = [self row:KAText(@"session.forever") badge:foreverBadge subtitle:self.foreverHint trailing:nil action:@selector(startForever:)];
 
     NSStackView *modes = [self vertical:@[self.customRow, self.customForm, self.clockRow, self.clockForm, foreverRow] spacing:0];
 
@@ -1160,9 +1195,9 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 - (NSView *)buildRunning {
     self.screenBadge = [[KABadge alloc] initWithSymbol:@"display" diameter:kBadge pointSize:12];
     self.screenToggle = [KAToggle new];
-    KAPressable *screenRow = [self row:@"屏幕保持常亮" badge:self.screenBadge subtitle:nil trailing:self.screenToggle action:@selector(toggleScreen:)];
+    KAPressable *screenRow = [self row:KAText(@"session.screenOn") badge:self.screenBadge subtitle:nil trailing:self.screenToggle action:@selector(toggleScreen:)];
 
-    self.stopButton = [self primary:@"结束保持" action:@selector(stopSession:) height:30];
+    self.stopButton = [self primary:KAText(@"session.stop") action:@selector(stopSession:) height:30];
     [self.stopButton.widthAnchor constraintEqualToConstant:kContentWidth].active = YES;
 
     NSStackView *box = [self vertical:@[screenRow, self.stopButton] spacing:10];
@@ -1171,6 +1206,12 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 }
 
 - (NSView *)buildSettings {
+    self.zhButton = [self secondary:KAText(@"settings.zh") action:@selector(chooseChinese:)];
+    self.enButton = [self secondary:KAText(@"settings.en") action:@selector(chooseEnglish:)];
+    NSStackView *languageButtons = [self horizontal:@[self.zhButton, self.enButton] spacing:6];
+    NSStackView *languageTop = [self horizontal:@[[self settingTitle:KAText(@"settings.language")], [self spacer], languageButtons] spacing:8];
+    NSView *languageSection = [self setting:@[languageTop]];
+
     self.floorSlider = [NSSlider new];
     self.floorSlider.cell = [KASliderCell new];
     self.floorSlider.minValue = 10;
@@ -1180,11 +1221,11 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     self.floorSlider.target = self;
     self.floorSlider.action = @selector(floorChanged:);
     self.floorSlider.translatesAutoresizingMaskIntoConstraints = NO;
-    self.floorSlider.accessibilityLabel = @"电量下限";
+    self.floorSlider.accessibilityLabel = KAText(@"settings.floor");
     self.floorValue = [self label:@"20%" font:[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium] color:NSColor.secondaryLabelColor];
     self.floorValue.alignment = NSTextAlignmentRight;
-    NSStackView *floorTop = [self horizontal:@[[self settingTitle:@"电量下限"], [self spacer], self.floorValue] spacing:8];
-    NSTextField *floorDesc = [self note:@"低于这个电量就结束会话，回到正常休眠。「直到我关掉」也一样。" size:11 width:kInnerWidth];
+    NSStackView *floorTop = [self horizontal:@[[self settingTitle:KAText(@"settings.floor")], [self spacer], self.floorValue] spacing:8];
+    NSTextField *floorDesc = [self note:KAText(@"settings.floorDesc") size:11 width:kInnerWidth];
     NSView *floorSection = [self setting:@[floorTop, self.floorSlider, floorDesc]];
     NSStackView *floorStack = (NSStackView *)floorSection.subviews.firstObject;
     [floorStack setCustomSpacing:3 afterView:floorTop];
@@ -1193,9 +1234,9 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
     self.loginSwitch = [KAToggle new];
     self.loginSwitch.target = self;
     self.loginSwitch.action = @selector(loginChanged:);
-    self.loginSwitch.accessibilityLabel = @"登录时启动";
-    self.loginDesc = [self note:@"启动后只留在菜单栏，不会自己开始会话。" size:11 width:kInnerWidth];
-    NSStackView *loginTop = [self horizontal:@[[self settingTitle:@"登录时启动"], [self spacer], self.loginSwitch] spacing:8];
+    self.loginSwitch.accessibilityLabel = KAText(@"settings.login");
+    self.loginDesc = [self note:KAText(@"settings.loginDesc") size:11 width:kInnerWidth];
+    NSStackView *loginTop = [self horizontal:@[[self settingTitle:KAText(@"settings.login")], [self spacer], self.loginSwitch] spacing:8];
     NSView *loginSection = [self setting:@[loginTop, self.loginDesc]];
 
     self.keycap = [self label:@"" font:[NSFont systemFontOfSize:12 weight:NSFontWeightSemibold] color:NSColor.labelColor];
@@ -1208,22 +1249,23 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
         [self.keycapBox.heightAnchor constraintEqualToConstant:22],
         [self.keycapBox.widthAnchor constraintGreaterThanOrEqualToConstant:32],
     ]];
-    self.recordButton = [self secondary:@"录制" action:@selector(recordShortcut:)];
-    self.clearButton = [self secondary:@"清除" action:@selector(clearShortcutAction:)];
-    self.keyDesc = [self note:@"默认不设置，避免占用已有的组合键。" size:11 width:kInnerWidth];
+    self.recordButton = [self secondary:KAText(@"settings.record") action:@selector(recordShortcut:)];
+    self.clearButton = [self secondary:KAText(@"settings.clear") action:@selector(clearShortcutAction:)];
+    self.keyDesc = [self note:KAText(@"settings.shortcutDefault") size:11 width:kInnerWidth];
     NSStackView *keys = [self horizontal:@[self.keycapBox, self.recordButton, self.clearButton] spacing:6];
-    NSStackView *keyTop = [self horizontal:@[[self settingTitle:@"快捷键"], [self spacer], keys] spacing:8];
+    NSStackView *keyTop = [self horizontal:@[[self settingTitle:KAText(@"settings.shortcut")], [self spacer], keys] spacing:8];
     NSView *keySection = [self setting:@[keyTop, self.keyDesc]];
 
     self.noteSwitch = [KAToggle new];
     self.noteSwitch.target = self;
     self.noteSwitch.action = @selector(notesChanged:);
-    self.noteSwitch.accessibilityLabel = @"通知";
-    NSTextField *noteDesc = [self note:@"只在时间到，或因电量、合盖结束时出现。关掉也不影响菜单栏里的状态。" size:11 width:kInnerWidth];
-    NSStackView *noteTop = [self horizontal:@[[self settingTitle:@"通知"], [self spacer], self.noteSwitch] spacing:8];
+    self.noteSwitch.accessibilityLabel = KAText(@"settings.notes");
+    NSTextField *noteDesc = [self note:KAText(@"settings.notesDesc") size:11 width:kInnerWidth];
+    NSStackView *noteTop = [self horizontal:@[[self settingTitle:KAText(@"settings.notes")], [self spacer], self.noteSwitch] spacing:8];
     NSView *noteSection = [self setting:@[noteTop, noteDesc]];
 
     return [self vertical:@[
+        languageSection, [self rule],
         floorSection, [self rule],
         loginSection, [self rule],
         keySection, [self rule],
@@ -1241,36 +1283,36 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 - (NSView *)buildAbout {
     KABadge *githubBadge = [[KABadge alloc] initWithSymbol:@"chevron.left.forwardslash.chevron.right" diameter:kBadge pointSize:11];
     NSTextField *githubSub = [self note:@"github.com/fft-fft/keep-awake-for-ai" size:11 width:kTextWidth];
-    KAPressable *githubRow = [self row:@"打开仓库" badge:githubBadge subtitle:githubSub trailing:[self chevron] action:@selector(openGitHub:)];
-    githubRow.accessibilityLabel = @"打开此项目的 GitHub 主页";
+    KAPressable *githubRow = [self row:KAText(@"about.openRepo") badge:githubBadge subtitle:githubSub trailing:[self chevron] action:@selector(openGitHub:)];
+    githubRow.accessibilityLabel = KAText(@"about.githubA11y");
 
     KABadge *xBadge = [[KABadge alloc] initWithSymbol:@"at" diameter:kBadge pointSize:12];
-    NSTextField *xSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
+    NSTextField *xSub = [self note:KAText(@"about.author") size:11 width:kTextWidth];
     KAPressable *xRow = [self row:@"X" badge:xBadge subtitle:xSub trailing:[self chevron] action:@selector(openX:)];
-    xRow.accessibilityLabel = @"打开 X 主页";
+    xRow.accessibilityLabel = KAText(@"about.xA11y");
 
     KABadge *douyinBadge = [[KABadge alloc] initWithSymbol:@"play.rectangle.fill" diameter:kBadge pointSize:11];
-    NSTextField *douyinSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
-    KAPressable *douyinRow = [self row:@"抖音" badge:douyinBadge subtitle:douyinSub trailing:[self chevron] action:@selector(openDouyin:)];
-    douyinRow.accessibilityLabel = @"打开抖音主页";
+    NSTextField *douyinSub = [self note:KAText(@"about.author") size:11 width:kTextWidth];
+    KAPressable *douyinRow = [self row:KAText(@"about.douyin") badge:douyinBadge subtitle:douyinSub trailing:[self chevron] action:@selector(openDouyin:)];
+    douyinRow.accessibilityLabel = KAText(@"about.douyinA11y");
 
     KABadge *xhsBadge = [[KABadge alloc] initWithSymbol:@"book.fill" diameter:kBadge pointSize:11];
-    NSTextField *xhsSub = [self note:@"我叫方方土" size:11 width:kTextWidth];
-    KAPressable *xhsRow = [self row:@"小红书" badge:xhsBadge subtitle:xhsSub trailing:[self chevron] action:@selector(openXiaohongshu:)];
-    xhsRow.accessibilityLabel = @"打开小红书主页";
+    NSTextField *xhsSub = [self note:KAText(@"about.author") size:11 width:kTextWidth];
+    KAPressable *xhsRow = [self row:KAText(@"about.xhs") badge:xhsBadge subtitle:xhsSub trailing:[self chevron] action:@selector(openXiaohongshu:)];
+    xhsRow.accessibilityLabel = KAText(@"about.xhsA11y");
 
     return [self vertical:@[
-        [self aboutHeading:@"此项目的 GitHub 主页" note:nil],
+        [self aboutHeading:KAText(@"about.githubHeading") note:nil],
         githubRow,
         [self rule],
-        [self aboutHeading:@"关注开发者 & 反馈问题" note:@"全平台账号：我叫方方土"],
+        [self aboutHeading:KAText(@"about.followHeading") note:KAText(@"about.followNote")],
         xRow, douyinRow, xhsRow,
     ] spacing:0];
 }
 
 - (NSView *)buildFooter {
-    KAPressable *quitRow = [self pressable:KAPressStyleRow title:@"退出" action:@selector(quit:)];
-    NSTextField *quitLabel = [self label:@"退出" font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
+    KAPressable *quitRow = [self pressable:KAPressStyleRow title:KAText(@"quit") action:@selector(quit:)];
+    NSTextField *quitLabel = [self label:KAText(@"quit") font:[NSFont systemFontOfSize:13] color:NSColor.labelColor];
     [quitRow addSubview:quitLabel];
     [NSLayoutConstraint activateConstraints:@[
         [quitLabel.leadingAnchor constraintEqualToAnchor:quitRow.leadingAnchor constant:kRowPad],
@@ -1345,7 +1387,7 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
             self.heroBadge.tone = KAToneQuiet;
             break;
     }
-    self.foreverHint.stringValue = [NSString stringWithFormat:@"直到我关掉时，电量到 %ld%% 仍会结束。", (long)self.model.floor];
+    self.foreverHint.stringValue = [KACopy format:@"session.foreverHint", (long)self.model.floor];
     [self updateFormHelp];
 
     self.customBadge.tone = self.showsCustom ? KAToneAccent : KAToneQuiet;
@@ -1362,13 +1404,16 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
         self.floorSlider.doubleValue = self.model.floor;
     }
     self.floorValue.stringValue = [NSString stringWithFormat:@"%ld%%", (long)self.model.floor];
-    self.loginDesc.stringValue = self.model.loginDetail.length ? self.model.loginDetail : @"启动后只留在菜单栏，不会自己开始会话。";
+    self.loginDesc.stringValue = self.model.loginDetail.length ? self.model.loginDetail : KAText(@"settings.loginDesc");
     self.keycap.stringValue = self.model.shortcutDisplay ?: @"";
     self.keycapBox.hidden = self.keycap.stringValue.length == 0;
-    self.recordButton.title = self.model.recording ? @"正在录制" : @"录制";
+    self.recordButton.title = KAText(self.model.recording ? @"settings.recording" : @"settings.record");
     self.recordButton.label.stringValue = self.recordButton.title;
     self.recordButton.selected = self.model.recording;
     self.keyDesc.stringValue = [self shortcutDescription];
+    BOOL english = [KACopy isEnglish];
+    self.zhButton.selected = !english;
+    self.enButton.selected = english;
     [self updatePreferredSize];
 }
 
@@ -1396,11 +1441,11 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
 - (NSString *)shortcutDescription {
     if (self.model.recording) {
-        return self.model.shortcutHint.length ? self.model.shortcutHint : @"请按下快捷键。Esc 取消。";
+        return self.model.shortcutHint.length ? KAText(self.model.shortcutHint) : KAText(@"settings.shortcutPress");
     }
-    if (self.model.shortcutHint.length) return self.model.shortcutHint;
-    if (self.model.shortcutKeyCode >= 0) return @"面板打开时，这个快捷键不重复触发。";
-    return @"默认不设置，避免占用已有的组合键。";
+    if (self.model.shortcutHint.length) return KAText(self.model.shortcutHint);
+    if (self.model.shortcutKeyCode >= 0) return KAText(@"settings.shortcutOpen");
+    return KAText(@"settings.shortcutDefault");
 }
 
 - (void)updateFormHelp {
@@ -1532,6 +1577,16 @@ static NSString * const kXiaohongshuURL = @"https://www.xiaohongshu.com/user/pro
 
 - (void)notesChanged:(KAToggle *)sender {
     [self.model updateNotificationsEnabled:sender.state == NSControlStateValueOn];
+}
+
+- (void)chooseChinese:(id)sender {
+    (void)sender;
+    [KACopy setLanguage:KALanguageZhHans persist:YES];
+}
+
+- (void)chooseEnglish:(id)sender {
+    (void)sender;
+    [KACopy setLanguage:KALanguageEnglish persist:YES];
 }
 
 - (void)recordShortcut:(id)sender {

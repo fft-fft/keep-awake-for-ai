@@ -7,6 +7,7 @@ CFLAGS := -isysroot $(SDK) -fobjc-arc -mmacosx-version-min=14.0 -Wall -Wextra -W
 FRAMEWORKS := -framework Cocoa -framework QuartzCore -framework IOKit -framework Carbon -framework UserNotifications -framework ServiceManagement
 SRCS := \
 	src/main.m \
+	src/KACopy.m \
 	src/SessionLogic.m \
 	src/SleepAssertion.m \
 	src/PowerMonitor.m \
@@ -29,7 +30,7 @@ $(BIN): $(SRCS) Support/Info.plist src/*.h
 	codesign --force --sign - "$(APP)"
 
 test:
-	$(CC) $(CFLAGS) -framework Foundation src/SessionLogic.m tests/session_logic_test.m -o /tmp/keep-awake-logic-test
+	$(CC) $(CFLAGS) -framework Foundation src/KACopy.m src/SessionLogic.m tests/session_logic_test.m -o /tmp/keep-awake-logic-test
 	/tmp/keep-awake-logic-test
 
 check: test $(BIN)

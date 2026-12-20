@@ -1,4 +1,5 @@
 #import "SessionLogic.h"
+#import "KACopy.h"
 
 @implementation KARemainText
 @end
@@ -35,27 +36,43 @@
     return percent.integerValue <= [self clampFloor:floor];
 }
 
++ (NSString *)hoursPhrase:(NSInteger)hours {
+    return [KACopy format:(hours == 1 ? @"span.hours.one" : @"span.hours.many"), (long)hours];
+}
+
++ (NSString *)minutesPhrase:(NSInteger)minutes {
+    return [KACopy format:(minutes == 1 ? @"span.minutes.one" : @"span.minutes.many"), (long)minutes];
+}
+
 + (KARemainText *)formatRemainUntil:(NSDate *)deadline now:(NSDate *)now {
     KARemainText *text = [KARemainText new];
     NSTimeInterval seconds = 0;
     if (deadline && now) seconds = [deadline timeIntervalSinceDate:now];
     if (seconds < 60.0) {
-        text.bar = @"不到1分";
-        text.menu = @"不到 1 分钟";
+        text.bar = KAText(@"remain.under.bar");
+        text.menu = KAText(@"remain.under.menu");
         return text;
     }
     NSInteger mins = (NSInteger)(seconds / 60.0);
     NSInteger hours = mins / 60;
     NSInteger minutes = mins % 60;
     if (hours == 0) {
-        text.menu = [NSString stringWithFormat:@"%ld 分钟", (long)minutes];
-        text.bar = [NSString stringWithFormat:@"%ld分", (long)minutes];
+        if ([KACopy isEnglish] && minutes == 1) {
+            text.menu = @"1 minute";
+        } else {
+            text.menu = [KACopy format:@"remain.minutes.menu", (long)minutes];
+        }
+        text.bar = [KACopy format:@"remain.minutes.bar", (long)minutes];
     } else if (minutes == 0) {
-        text.menu = [NSString stringWithFormat:@"%ld 小时", (long)hours];
-        text.bar = [NSString stringWithFormat:@"%ld小时", (long)hours];
+        if ([KACopy isEnglish] && hours == 1) {
+            text.menu = @"1 hour";
+        } else {
+            text.menu = [KACopy format:@"remain.hours.menu", (long)hours];
+        }
+        text.bar = [KACopy format:@"remain.hours.bar", (long)hours];
     } else {
-        text.menu = [NSString stringWithFormat:@"%ld 小时 %ld 分", (long)hours, (long)minutes];
-        text.bar = [NSString stringWithFormat:@"%ld时%ld分", (long)hours, (long)minutes];
+        text.menu = [KACopy format:@"remain.mixed.menu", (long)hours, (long)minutes];
+        text.bar = [KACopy format:@"remain.mixed.bar", (long)hours, (long)minutes];
     }
     return text;
 }
@@ -84,53 +101,53 @@
     KAClockTarget *target = [KAClockTarget new];
     target.date = date;
     target.shortLabel = [NSString stringWithFormat:@"%02ld:%02ld", (long)hour, (long)minute];
-    target.label = [NSString stringWithFormat:@"%@ %@", today ? @"今天" : @"明天", target.shortLabel];
+    target.label = [NSString stringWithFormat:@"%@ %@", KAText(today ? @"clock.today" : @"clock.tomorrow"), target.shortLabel];
     return target;
 }
 
 + (NSString *)customHelpForHours:(NSInteger)hours minutes:(NSInteger)minutes {
     hours = [self clamp:hours min:0 max:23];
     minutes = [self clamp:minutes min:0 max:59];
-    if (hours * 60 + minutes < 1) return @"最短 1 分钟。";
+    if (hours * 60 + minutes < 1) return KAText(@"help.custom.min");
     NSMutableString *span = [NSMutableString string];
-    if (hours > 0) [span appendFormat:@"%ld 小时", (long)hours];
+    if (hours > 0) [span appendString:[self hoursPhrase:hours]];
     if (minutes > 0) {
         if (span.length > 0) [span appendString:@" "];
-        [span appendFormat:@"%ld 分钟", (long)minutes];
+        [span appendString:[self minutesPhrase:minutes]];
     }
-    return [NSString stringWithFormat:@"开始后保持 %@。屏幕默认可灭。", span];
+    return [KACopy format:@"help.custom.span", span];
 }
 
 + (NSString *)clockHelpForLabel:(NSString *)label {
-    return [NSString stringWithFormat:@"%@ 结束。屏幕默认可灭。", label ?: @""];
+    return [KACopy format:@"help.clock", label ?: @""];
 }
 
 + (NSString *)batteryMessageForFloor:(NSInteger)floor {
-    return [NSString stringWithFormat:@"电量降到 %ld%%，已回到正常休眠。", (long)[self clampFloor:floor]];
+    return [KACopy format:@"msg.battery", (long)[self clampFloor:floor]];
 }
 
 + (NSString *)lidMessage {
-    return @"合盖后系统进入了睡眠，本应用没有挡住它。";
+    return KAText(@"msg.lid");
 }
 
 + (NSString *)systemSleepMessage {
-    return @"系统进入了睡眠，本应用没有挡住它。";
+    return KAText(@"msg.sleep");
 }
 
 + (NSString *)timeMessage {
-    return @"时间到了，已回到正常休眠。";
+    return KAText(@"msg.time");
 }
 
 + (NSString *)assertionFailedMessage {
-    return @"没能开始保持清醒，系统没有允许阻止空闲睡眠。";
+    return KAText(@"msg.assertion");
 }
 
 + (NSString *)powerWord:(BOOL)onBattery {
-    return onBattery ? @"使用电池" : @"接通电源";
+    return KAText(onBattery ? @"power.battery" : @"power.ac");
 }
 
 + (NSString *)screenWord:(BOOL)screenOn {
-    return screenOn ? @"屏幕常亮" : @"屏幕可灭";
+    return KAText(screenOn ? @"screen.on" : @"screen.off");
 }
 
 + (KAStatusText *)statusForInput:(KADisplayInput *)input {
@@ -138,30 +155,30 @@
     NSString *power = [self powerWord:input.onBattery];
     NSString *screen = [self screenWord:input.screenOn];
     if (input.failureMessage.length > 0) {
-        text.kicker = @"未能保持";
+        text.kicker = KAText(@"status.failed");
         text.detail = input.failureMessage;
         text.bar = @"";
         text.glyph = KAGlyphFailed;
         return text;
     }
     if (input.kind == KASessionKindNone) {
-        text.kicker = @"正常休眠";
-        text.detail = [NSString stringWithFormat:@"屏幕和系统都按系统设置 · %@", power];
+        text.kicker = KAText(@"status.idle");
+        text.detail = [KACopy format:@"status.idleDetail", power];
         text.bar = @"";
         text.glyph = KAGlyphIdle;
         return text;
     }
-    text.kicker = @"保持清醒";
+    text.kicker = KAText(@"status.active");
     text.glyph = KAGlyphActive;
     if (input.kind == KASessionKindForever) {
-        text.detail = [NSString stringWithFormat:@"直到我关掉 · 电量降到 %ld%% 结束 · %@ · %@", (long)input.floor, screen, power];
+        text.detail = [KACopy format:@"status.foreverDetail", (long)input.floor, screen, power];
         text.bar = @"";
     } else if (input.kind == KASessionKindClock) {
-        text.detail = [NSString stringWithFormat:@"直到%@ · %@ · %@", input.clockLabel ?: @"", screen, power];
-        text.bar = [NSString stringWithFormat:@"至%@", input.clockShort ?: @""];
+        text.detail = [KACopy format:@"status.clockDetail", input.clockLabel ?: @"", screen, power];
+        text.bar = [KACopy format:@"status.clockBar", input.clockShort ?: @""];
     } else {
         KARemainText *remain = [self formatRemainUntil:input.deadline now:input.now ?: [NSDate date]];
-        text.detail = [NSString stringWithFormat:@"剩余 %@ · %@ · %@", remain.menu, screen, power];
+        text.detail = [KACopy format:@"status.remainDetail", remain.menu, screen, power];
         text.bar = remain.bar;
     }
     return text;

@@ -1,5 +1,7 @@
 # Keep Awake
 
+[中文](README.md) · [English](README.en.md)
+
 macOS 菜单栏应用。盖子开着时，开始一段有上限的「保持清醒」：屏幕仍可按系统设置变暗、睡眠、锁屏，系统不因空闲进入睡眠。时间到了、手动结束、退出或崩溃后，防休眠随之解除。
 
 适合在本机跑 AI 任务时，人离开电脑也不希望机器因为空闲睡着。
@@ -10,24 +12,26 @@ macOS 菜单栏应用。盖子开着时，开始一段有上限的「保持清�
 
 ## 下载安装
 
-当前版本 1.0.0，需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。
+当前版本 1.1.0，需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。
 
-- 安装文件：https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.0.0/KeepAwake-1.0.0.dmg
+- 安装文件：https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.0/KeepAwake-1.1.0.dmg
 - 全部版本：https://github.com/fft-fft/keep-awake-for-ai/releases
 
-1. 下载并打开 `KeepAwake-1.0.0.dmg`
+1. 下载并打开 `KeepAwake-1.1.0.dmg`
 2. 把 `KeepAwake.app` 拖到「应用程序」
 3. 打开 Keep Awake。它只出现在屏幕顶部菜单栏，没有 Dock 图标
 
 这一版是临时签名，没有经过 Apple 公证。如果系统提示无法打开，请在访达里右键 `KeepAwake.app`，选择「打开」，再确认一次。
 
-SHA-256：`2a4228eced642d0a6f8d0457211c4358826b51793aca330befee60fd98b465cd`
+SHA-256：`a5b1abe30200ff935c8a1e30cf5eb713b1151c434442c815e99b3f3cfe2ddc9f`
 
 ## 使用
 
 点菜单栏图标，选择 30 分钟、1 小时、2 小时、4 小时，或自定义时长、直到某个钟点、直到我关掉。会话进行中可以打开「屏幕保持常亮」，也可以随时结束保持。
 
 「直到我关掉」仍会遵守电量下限，默认 20%。登录时启动默认关闭。即便打开，登录后也只留在菜单栏，不会自己开始会话。
+
+设置页可以在中文和 English 之间切换。菜单栏、会话、设置、关于和通知都会跟着变。
 
 关于页可以打开此仓库，以及开发者「我叫方方土」的主页。
 
@@ -48,7 +52,7 @@ open KeepAwake.app
 make dmg
 ```
 
-生成的文件在 `dist/KeepAwake-1.0.0.dmg`。
+生成的文件在 `dist/KeepAwake-1.1.0.dmg`。
 
 ## 反馈
 

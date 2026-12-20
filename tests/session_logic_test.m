@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import "../src/KACopy.h"
 #import "../src/SessionLogic.h"
 
 static int gFailures = 0;
@@ -33,6 +34,7 @@ static KADisplayInput *Input(void) {
 
 int main(void) {
     @autoreleasepool {
+        [KACopy setLanguage:KALanguageZhHans persist:NO];
         NSDate *now = [NSDate dateWithTimeIntervalSince1970:1700000000];
         KARemainText *under = [KASessionLogic formatRemainUntil:DateAfter(now, 59.9) now:now];
         ExpectStr(under.bar, @"不到1分", "under bar");
@@ -149,6 +151,49 @@ int main(void) {
         failed.kind = KASessionKindDuration;
         Expect([KASessionLogic statusForInput:failed].glyph == KAGlyphFailed, "failure wins over a stale session");
         ExpectStr([KASessionLogic statusForInput:failed].kicker, @"未能保持", "failure kicker wins");
+
+        [KACopy setLanguage:KALanguageEnglish persist:NO];
+        KARemainText *underEn = [KASessionLogic formatRemainUntil:DateAfter(now, 59.9) now:now];
+        ExpectStr(underEn.bar, @"<1m", "en under bar");
+        ExpectStr(underEn.menu, @"less than 1 minute", "en under menu");
+        KARemainText *minuteEn = [KASessionLogic formatRemainUntil:DateAfter(now, 60) now:now];
+        ExpectStr(minuteEn.bar, @"1m", "en minute bar");
+        ExpectStr(minuteEn.menu, @"1 minute", "en minute menu");
+        KARemainText *hourEn = [KASessionLogic formatRemainUntil:DateAfter(now, 4 * 3600) now:now];
+        ExpectStr(hourEn.bar, @"4h", "en four hour bar");
+        ExpectStr(hourEn.menu, @"4 hours", "en four hour menu");
+        KARemainText *mixedEn = [KASessionLogic formatRemainUntil:DateAfter(now, 72 * 60 + 30) now:now];
+        ExpectStr(mixedEn.bar, @"1h12m", "en 72 min bar");
+        ExpectStr(mixedEn.menu, @"1 hr 12 min", "en 72 min menu");
+        ExpectStr([KASessionLogic customHelpForHours:0 minutes:0], @"Minimum 1 minute.", "en custom help empty");
+        ExpectStr([KASessionLogic customHelpForHours:0 minutes:45], @"Keeps awake for 45 minutes after start. Display can sleep by default.", "en custom help minutes");
+        ExpectStr([KASessionLogic customHelpForHours:1 minutes:0], @"Keeps awake for 1 hour after start. Display can sleep by default.", "en custom help one hour");
+        KAClockTarget *morningEn = [KASessionLogic clockTargetHour:7 minute:30 now:evening calendar:calendar];
+        ExpectStr(morningEn.label, @"Tomorrow 07:30", "en clock tomorrow");
+        ExpectStr([KASessionLogic clockHelpForLabel:morningEn.label], @"Ends at Tomorrow 07:30. Display can sleep by default.", "en clock help");
+        KADisplayInput *idleEn = Input();
+        ExpectStr([KASessionLogic statusForInput:idleEn].kicker, @"Normal sleep", "en idle kicker");
+        ExpectStr([KASessionLogic statusForInput:idleEn].detail, @"Display and system follow System Settings · Plugged in", "en idle detail");
+        KADisplayInput *runningEn = Input();
+        runningEn.kind = KASessionKindDuration;
+        runningEn.deadline = DateAfter(runningEn.now, 72 * 60 + 30);
+        ExpectStr([KASessionLogic statusForInput:runningEn].detail, @"1 hr 12 min left · Display can sleep · Plugged in", "en running detail");
+        ExpectStr([KASessionLogic statusForInput:runningEn].bar, @"1h12m", "en running bar");
+        KADisplayInput *foreverEn = Input();
+        foreverEn.kind = KASessionKindForever;
+        foreverEn.floor = 20;
+        ExpectStr([KASessionLogic statusForInput:foreverEn].detail, @"Until I stop · ends at 20% battery · Display can sleep · Plugged in", "en forever");
+        KADisplayInput *clockEn = Input();
+        clockEn.kind = KASessionKindClock;
+        clockEn.clockLabel = @"Tomorrow 07:30";
+        clockEn.clockShort = @"07:30";
+        ExpectStr([KASessionLogic statusForInput:clockEn].detail, @"Until Tomorrow 07:30 · Display can sleep · Plugged in", "en clock detail");
+        ExpectStr([KASessionLogic statusForInput:clockEn].bar, @"to 07:30", "en clock bar");
+        ExpectStr([KASessionLogic lidMessage], @"The lid closed and the system went to sleep. This app did not prevent that.", "en lid copy");
+        ExpectStr([KASessionLogic batteryMessageForFloor:20], @"Battery reached 20%. Back to normal sleep.", "en battery copy");
+        ExpectStr([KASessionLogic timeMessage], @"Time is up. Back to normal sleep.", "en time copy");
+        ExpectStr(KAText(@"tab.session"), @"Session", "en tab");
+        ExpectStr(KAText(@"quit"), @"Quit", "en quit");
 
         if (gFailures) {
             fprintf(stderr, "%d failed / %d\n", gFailures, gChecks);
