@@ -12,18 +12,18 @@ macOS 菜单栏应用。盖子开着时，开始一段有上限的「保持清�
 
 ## 下载安装
 
-当前版本 1.1.1，需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。
+当前版本 1.1.2，需要 macOS 14 或更新。安装包同时支持 Apple Silicon 和 Intel。
 
-- 安装文件：https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.1/KeepAwake-1.1.1.dmg
+- 安装文件：https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.2/KeepAwake-1.1.2.dmg
 - 全部版本：https://github.com/fft-fft/keep-awake-for-ai/releases
 
-1. 下载并打开 `KeepAwake-1.1.1.dmg`
+1. 下载并打开 `KeepAwake-1.1.2.dmg`
 2. 把 `KeepAwake.app` 拖到「应用程序」
 3. 打开 Keep Awake。它只出现在屏幕顶部菜单栏，没有 Dock 图标
 
 这一版是临时签名，没有经过 Apple 公证。如果系统提示无法打开，请在访达里右键 `KeepAwake.app`，选择「打开」，再确认一次。
 
-SHA-256：`7125e37c258a14828a92bed6d5187c31d8685fee2be2cd05ad2a7ce25d42da49`
+SHA-256：`2c2c374782704e103bf2646a368b006c0e22405e7d4f303a5dffd283630e6620`
 
 ## 使用
 
@@ -52,7 +52,7 @@ open KeepAwake.app
 make dmg
 ```
 
-生成的文件在 `dist/KeepAwake-1.1.1.dmg`。
+生成的文件在 `dist/KeepAwake-1.1.2.dmg`。
 
 ## 反馈
 

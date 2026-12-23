@@ -1,5 +1,6 @@
 #import "AppModel.h"
 #import "HotKey.h"
+#import "KAAnalytics.h"
 #import "KACopy.h"
 #import "LoginItem.h"
 #import "Notifier.h"
@@ -291,6 +292,10 @@ typedef NS_ENUM(NSInteger, KAEndReason) {
     self.failureKind = nil;
     self.session = session;
     [self scheduleTimersForSession:session];
+    NSString *kind = @"duration";
+    if (session.kind == KASessionKindClock) kind = @"clock";
+    else if (session.kind == KASessionKindForever) kind = @"forever";
+    [KAAnalytics captureSessionStarted:kind];
     [self publish];
 }
 

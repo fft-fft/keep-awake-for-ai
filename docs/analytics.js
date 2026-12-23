@@ -5,6 +5,9 @@
   if (!/^phc_[A-Za-z0-9]+$/.test(key)) return;
   if (config.apiHost !== "https://us.i.posthog.com") return;
 
+  var product = "keep-awake";
+  var surface = "web";
+  var distinctKey = "fft-ph-keep-awake";
   var probe = "";
   try {
     probe = new URLSearchParams(location.search).get("ka_probe") || "";
@@ -13,6 +16,89 @@
   }
   if (!config.allowProbe) probe = "";
   if (probe.length > 64) probe = probe.slice(0, 64);
+
+  function uuid() {
+    try {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    } catch (error) {}
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (ch) {
+      var n = (Math.random() * 16) | 0;
+      return (ch === "x" ? n : (n & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  function distinctId() {
+    try {
+      var existing = localStorage.getItem(distinctKey);
+      if (existing) return existing;
+      var fresh = uuid();
+      localStorage.setItem(distinctKey, fresh);
+      return fresh;
+    } catch (error) {
+      return uuid();
+    }
+  }
+
+  function props(extra) {
+    var out = {
+      product: product,
+      surface: surface,
+      $current_url: location.href,
+      $pathname: location.pathname,
+      $host: location.host
+    };
+    if (probe) out.probe_marker = probe;
+    if (extra) {
+      Object.keys(extra).forEach(function (name) {
+        out[name] = extra[name];
+      });
+    }
+    return out;
+  }
+
+  function directCapture(event, extra) {
+    var payload = JSON.stringify({
+      api_key: key,
+      event: event,
+      distinct_id: distinctId(),
+      properties: props(extra)
+    });
+    try {
+      if (navigator.sendBeacon) {
+        var blob = new Blob([payload], { type: "application/json" });
+        if (navigator.sendBeacon(config.apiHost + "/capture/", blob)) return;
+      }
+    } catch (error) {}
+    try {
+      fetch(config.apiHost + "/capture/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+        mode: "cors"
+      }).catch(function () {});
+    } catch (error) {}
+  }
+
+  function sdkReady() {
+    return window.posthog && typeof window.posthog.capture === "function" && window.posthog.__loaded;
+  }
+
+  function capture(event, extra) {
+    var data = props(extra);
+    if (sdkReady()) {
+      try {
+        window.posthog.capture(event, data, { transport: "sendBeacon" });
+        return;
+      } catch (error) {
+        try {
+          window.posthog.capture(event, data);
+          return;
+        } catch (again) {}
+      }
+    }
+    directCapture(event, extra);
+  }
 
   !function (t, e) {
     var o, n, p, r;
@@ -70,18 +156,12 @@
     persistence: "localStorage",
     advanced_disable_feature_flags: true,
     loaded: function (ph) {
-      var page = { product: "keep-awake", surface: "web" };
-      if (probe) page.probe_marker = probe;
-      ph.capture("$pageview", page);
-      if (probe) {
-        ph.capture("keep_awake_posthog_probe", {
-          product: "keep-awake",
-          surface: "web",
-          probe_marker: probe
-        });
-      }
+      ph.register({ product: product, surface: surface });
     }
   });
+  posthog.register({ product: product, surface: surface });
+  capture("$pageview");
+  if (probe) capture("keep_awake_posthog_probe");
 
   document.addEventListener("click", function (event) {
     var node = event.target;
@@ -93,12 +173,6 @@
     var file = href.split("?")[0].split("#")[0].split("/").pop() || "unknown";
     var holder = link.closest("[data-i18n],[data-i18n-html]");
     var placement = link.getAttribute("data-i18n") || (holder && (holder.getAttribute("data-i18n") || holder.getAttribute("data-i18n-html"))) || "link";
-    var props = { product: "keep-awake", surface: "web", file: file, placement: placement };
-    if (probe) props.probe_marker = probe;
-    try {
-      posthog.capture("download_clicked", props, { transport: "sendBeacon" });
-    } catch (error) {
-      try { posthog.capture("download_clicked", props); } catch (again) {}
-    }
+    capture("download_clicked", { file: file, placement: placement });
   }, true);
 })();

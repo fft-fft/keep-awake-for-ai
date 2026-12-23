@@ -12,18 +12,18 @@ Website: https://fft-fft.github.io/keep-awake-for-ai/
 
 ## Download and install
 
-The current version is 1.1.1 and needs macOS 14 or later. The installer supports both Apple Silicon and Intel.
+The current version is 1.1.2 and needs macOS 14 or later. The installer supports both Apple Silicon and Intel.
 
-- Installer: https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.1/KeepAwake-1.1.1.dmg
+- Installer: https://github.com/fft-fft/keep-awake-for-ai/releases/download/v1.1.2/KeepAwake-1.1.2.dmg
 - All releases: https://github.com/fft-fft/keep-awake-for-ai/releases
 
-1. Download and open `KeepAwake-1.1.1.dmg`
+1. Download and open `KeepAwake-1.1.2.dmg`
 2. Drag `KeepAwake.app` into Applications
 3. Open Keep Awake. It appears only in the menu bar at the top of the screen, with no Dock icon
 
 This build is temporarily signed and is not notarized by Apple. If macOS says it cannot be opened, right-click `KeepAwake.app` in Finder, choose Open, and confirm once more.
 
-SHA-256: `7125e37c258a14828a92bed6d5187c31d8685fee2be2cd05ad2a7ce25d42da49`
+SHA-256: `2c2c374782704e103bf2646a368b006c0e22405e7d4f303a5dffd283630e6620`
 
 ## Use
 
@@ -52,7 +52,7 @@ To build the installer:
 make dmg
 ```
 
-The file is written to `dist/KeepAwake-1.1.1.dmg`.
+The file is written to `dist/KeepAwake-1.1.2.dmg`.
 
 ## Feedback
 

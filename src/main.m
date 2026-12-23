@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import "AppModel.h"
+#import "KAAnalytics.h"
 #import "KACopy.h"
 #import "PanelController.h"
 #import "PowerMonitor.h"
@@ -48,6 +49,7 @@ static KAAppDelegate *gDelegate = nil;
         fflush(stderr);
         _exit(status);
     }
+    [KAAnalytics captureAppOpened];
     self.status = [KAStatusController new];
     [self.status start];
 }
@@ -73,11 +75,14 @@ static int KASelfCheck(void) {
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         BOOL selfCheck = NO;
+        BOOL analyticsCheck = NO;
         for (int index = 1; index < argc; index++) {
             if (strcmp(argv[index], "--self-check") == 0) selfCheck = YES;
             if (strcmp(argv[index], "--layout-check") == 0) gLayoutCheck = YES;
+            if (strcmp(argv[index], "--analytics-check") == 0) analyticsCheck = YES;
         }
         if (selfCheck) return KASelfCheck();
+        if (analyticsCheck) return [KAAnalytics runProbe];
         [KACopy loadPreference];
         NSApplication *app = [NSApplication sharedApplication];
         gDelegate = [KAAppDelegate new];
